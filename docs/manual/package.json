@@ -1,0 +1,8 @@
+{
+  "name": "avaomarchyamp-user-guide",
+  "private": true,
+  "description": "Builds the AVAOmarchyAMP user guide (build.sh)",
+  "dependencies": {
+    "docx": "9.5.1"
+  }
+}

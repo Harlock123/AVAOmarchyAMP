@@ -1,0 +1,312 @@
+using System.Net;
+using System.Reflection;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using OmarchyAmp.Audio;
+using OmarchyAmp.Avalonia;
+using OmarchyAmp.Avalonia.Controls;
+using OmarchyAmp.Avalonia.Services;
+using OmarchyAmp.Avalonia.ViewModels;
+using OmarchyAmp.Avalonia.Views;
+using OmarchyAmp.Core;
+
+namespace OmarchyAmp.Tests;
+
+/// <summary>
+/// The user guide's and README's pictures: the real window, drawn with Skia on Avalonia's headless
+/// platform. Only with MANUAL_SHOTS=folder (docs/manual/build.sh sets it); otherwise it does nothing.
+/// The music is made up here (chords and drums, so the visualizer has something to show), the
+/// radio data is a saved copy of cliamp's (Fixtures/), and System is Omarchy's stock Tokyo Night.
+/// </summary>
+public sealed class ManualShots
+{
+    private static readonly string Fixtures = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+
+    /// <summary>The made-up album: file name and the length it claims.</summary>
+    private static readonly (string Name, TimeSpan Length)[] Album =
+    [
+        ("Harbour Lights - Night Drive", new(0, 3, 41)),
+        ("Harbour Lights - Neon Rain", new(0, 4, 12)),
+        ("Harbour Lights - Midnight Arcade", new(0, 3, 27)),
+        ("Harbour Lights - Coastline 1986", new(0, 5, 3)),
+        ("Harbour Lights - Afterglow", new(0, 2, 58)),
+        ("Harbour Lights - Static Hearts", new(0, 3, 50)),
+        ("Harbour Lights - Last Train Home", new(0, 4, 36)),
+    ];
+
+    [Fact]
+    public void Pictures()
+    {
+        if (Environment.GetEnvironmentVariable("MANUAL_SHOTS") is not { Length: > 0 } dir) return;
+        Directory.CreateDirectory(dir);
+        var music = Directory.CreateTempSubdirectory("avaomarchyamp-shots-").FullName;
+
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .WithInterFont()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .SetupWithoutStarting();
+
+        var theme = new ThemeService(Application.Current!)
+        {
+            ReadOmarchyTheme = () => File.ReadAllText(Path.Combine(Fixtures, "omarchy-tokyo-night.toml")),
+            SystemPrefersDark = () => true,
+        };
+        theme.Start(BuiltInThemes.System);
+        var player = new ShotPlayer(Album.ToDictionary(a => a.Name, a => a.Length));
+        var vm = new MainViewModel(player, new AppSettings { Volume = 0.72 }, Path.Combine(music, "settings.json"),
+            new RadioDirectory(new HttpClient(new Cliamp())));
+        vm.ThemeChosen += theme.Use;
+        var w = new MainWindow { DataContext = vm, ThemeSource = theme, Width = 560, Height = 740 };
+        w.Show();
+        try
+        {
+            Shot(w, dir, "start");
+
+            // An album in the playlist, the third song playing a minute and a half in.
+            var paths = Album.Select(a => WriteSong(music, a.Name, Array.IndexOf(Album, a))).ToArray();
+            vm.AddPaths(paths, autoPlay: false);
+            Settle();
+            foreach (var (item, i) in vm.Tracks.Select((t, i) => (t, i)))
+            {
+                item.Track.Duration = Album[i].Length;
+                item.DurationText = TimeText.Format(Album[i].Length);
+            }
+            player.StartAt = TimeSpan.FromSeconds(84);
+            vm.SelectedIndex = 2;
+            vm.PlayCommand.Execute(null);
+            Until(() => player.State == PlaybackState.Playing);
+            Run(w, 1.5);
+            Shot(w, dir, "player");
+
+            vm.VisualizerMode = VisualizerMode.Scope;
+            Run(w, 0.5);
+            Shot(w, dir, "scope");
+            vm.VisualizerMode = VisualizerMode.Bars;
+
+            // The equalizer, on the Rock preset.
+            vm.EqualizerVisible = true;
+            vm.Equalizer.SelectedPreset = "Rock";
+            Run(w, 1);
+            Shot(w, dir, "equalizer");
+            vm.EqualizerVisible = false;
+
+            // Mono, and a quarter faster.
+            vm.Mono = true;
+            vm.Speed = 1.25;
+            Run(w, 1);
+            Shot(w, dir, "speed-mono");
+            vm.Mono = false;
+            vm.Speed = 1;
+
+            // The radio: cliamp's stations, then one station's songs.
+            vm.SelectedTab = 1;
+            var load = vm.LoadStationsAsync();
+            Until(() => load.IsCompleted);
+            vm.Radio.Selected = vm.Radio.Stations.First(s => s.Name == "Synthwave");
+            Run(w, 0.5);
+            Shot(w, dir, "radio");
+
+            var open = vm.Radio.OpenTracksCommand.ExecuteAsync(vm.Radio.Stations.First(s => s.Name == "Meditative"));
+            Until(() => open.IsCompleted);
+            vm.Radio.SelectedTrack = vm.Radio.Tracks[2];
+            vm.Radio.PlayingUrl = vm.Radio.Tracks[2].Track.Url;
+            Run(w, 0.5);
+            Shot(w, dir, "tracks");
+            vm.Radio.BackToStationsCommand.Execute(null);
+            vm.Radio.PlayingUrl = null;
+            vm.SelectedTab = 0;
+
+            // The theme picker, and a few of the themes.
+            typeof(MainWindow).GetMethod("OnChooseTheme", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(w, [null, new RoutedEventArgs()]);
+            Settle();
+            var picker = (ThemeDialog)w.OwnedWindows.Last();
+            Shot(picker, dir, "theme-picker");
+            picker.Close();
+            Settle();
+
+            foreach (var name in new[] { "Catppuccin Latte", "Nord", "Dracula", "Gruvbox Light", "High Contrast Dark", "Solarized Light" })
+            {
+                vm.ThemeChoice = name;
+                Run(w, 0.8);
+                Shot(w, dir, "theme-" + name.ToLowerInvariant().Replace(' ', '-'));
+            }
+            vm.ThemeChoice = BuiltInThemes.System;
+        }
+        finally
+        {
+            w.Close();
+            Directory.Delete(music, recursive: true);
+        }
+    }
+
+    // ---- Driving the window ------------------------------------------------------------------
+
+    private static void Settle(int times = 30)
+    {
+        for (var i = 0; i < times; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(5);
+        }
+    }
+
+    private static void Until(Func<bool> done, double seconds = 20)
+    {
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (!done() && DateTime.UtcNow < until) Settle(1);
+        Assert.True(done());
+    }
+
+    /// <summary>Lets the window run its frame clock (the visualizer and the time) for a while.</summary>
+    private static void Run(MainWindow w, double seconds)
+    {
+        var frame = typeof(MainWindow).GetMethod("OnFrame", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        while (DateTime.UtcNow < until)
+        {
+            frame.Invoke(w, null);
+            Settle(1);
+            Thread.Sleep(10);
+        }
+    }
+
+    private static void Shot(TopLevel w, string dir, string name)
+    {
+        Settle();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Settle(5);
+        var frame = w.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        frame.Save(Path.Combine(dir, name + ".png"), new global::Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+    }
+
+    // ---- The made-up music -------------------------------------------------------------------
+
+    /// <summary>Sixteen seconds of stereo synth pop as a WAV: pad chords, bass, kick, snare and hats; each song in its own key.</summary>
+    private static string WriteSong(string dir, string name, int seed)
+    {
+        const int Rate = 44100;
+        const double Bpm = 112;
+        var samples = new short[Rate * 16 * 2]; // stereo
+        var random = new Random(seed);
+        var root = 45 + seed % 5; // MIDI note
+        int[][] chords = [[0, 4, 7, 11], [-3, 0, 4, 7], [5, 9, 12, 16], [7, 11, 14, 17]];
+        static double Hz(double note) => 440 * Math.Pow(2, (note - 69) / 12);
+        var beat = 60 / Bpm;
+        for (var i = 0; i < samples.Length / 2; i++)
+        {
+            var t = (double)i / Rate;
+            var chord = chords[(int)(t / (beat * 4)) % chords.Length];
+            double s = 0;
+            foreach (var n in chord)
+                for (var h = 1; h <= 6; h++) s += Math.Sin(2 * Math.PI * Hz(root + 12 + n) * h * t) / h * 0.045;
+            s += Math.Sin(2 * Math.PI * Hz(root - 12 + chord[0]) * t) * 0.22 * (1 - (t % (beat / 2)) / (beat / 2) * 0.6);
+            var inBeat = t % beat;
+            s += Math.Sin(2 * Math.PI * (50 + 120 * Math.Exp(-inBeat * 30)) * inBeat) * Math.Exp(-inBeat * 9) * 0.6;
+            var inBar = t % (beat * 2);
+            if (inBar > beat) s += (random.NextDouble() * 2 - 1) * Math.Exp(-(inBar - beat) * 18) * 0.3;
+            var inEighth = t % (beat / 2);
+            var hat = (random.NextDouble() * 2 - 1) * Math.Exp(-inEighth * 60) * 0.12; // hats a little to the right
+            samples[2 * i] = (short)(Math.Clamp(s + hat * 0.6, -1, 1) * 30000);
+            samples[2 * i + 1] = (short)(Math.Clamp(s + hat * 1.4, -1, 1) * 30000);
+        }
+
+        var path = Path.Combine(dir, name + ".wav");
+        using var f = new BinaryWriter(File.Create(path));
+        f.Write("RIFF"u8); f.Write(36 + samples.Length * 2); f.Write("WAVE"u8);
+        f.Write("fmt "u8); f.Write(16); f.Write((short)1); f.Write((short)2); f.Write(Rate); f.Write(Rate * 4); f.Write((short)4); f.Write((short)16);
+        f.Write("data"u8); f.Write(samples.Length * 2);
+        foreach (var x in samples) f.Write(x);
+        return path;
+    }
+
+    /// <summary>
+    /// Plays nothing aloud: decodes the file it's given for the visualizer, and keeps a clock that
+    /// starts at <see cref="StartAt"/> and claims each song's album length.
+    /// </summary>
+    private sealed class ShotPlayer(IReadOnlyDictionary<string, TimeSpan> lengths) : IPlayer
+    {
+        private readonly System.Diagnostics.Stopwatch _clock = new();
+        private IAudioDecoder? _decoder;
+
+        public TimeSpan StartAt { get; set; }
+        public bool IsAvailable => true;
+        public string? Problem => null;
+        public PlaybackState State { get; private set; } = PlaybackState.Stopped;
+        public string? CurrentPath { get; private set; }
+        public TimeSpan Position => StartAt + _clock.Elapsed * Speed;
+        public TimeSpan? Duration => CurrentPath is { } p && lengths.TryGetValue(Path.GetFileNameWithoutExtension(p), out var d) ? d : null;
+        public int SampleRate => _decoder?.SampleRate ?? 0;
+        public int Channels => _decoder?.Channels ?? 0;
+        public float Volume { get; set; } = 1;
+        public bool Mono { get; set; }
+        public double Speed { get; set; } = 1;
+        public Equalizer Equalizer { get; } = new();
+        public bool IsLive => false;
+        public bool IsBuffering => false;
+        public string? StreamTitle => null;
+        public string? StationName => null;
+        public int? BitRateKbps => null;
+        public string? LastError => null;
+
+        public void Play(string path) => Play(AudioDecoders.Open(path), path);
+
+        public void Play(IAudioDecoder decoder, string path)
+        {
+            _decoder?.Dispose();
+            _decoder = decoder;
+            CurrentPath = path;
+            State = PlaybackState.Playing;
+            _clock.Restart();
+        }
+
+        public void Pause() { State = PlaybackState.Paused; _clock.Stop(); }
+        public void Resume() { State = PlaybackState.Playing; _clock.Start(); }
+        public void Stop() { State = PlaybackState.Stopped; _clock.Reset(); }
+        public void Seek(TimeSpan position) { StartAt = position; _clock.Restart(); }
+
+        /// <summary>The song's audio around the clock (looping its sixteen seconds), mono, as the real player's tap gives.</summary>
+        public int ReadVisualizerSamples(Span<float> destination)
+        {
+            if (_decoder is not { TotalFrames: { } total } d || State != PlaybackState.Playing) { destination.Clear(); return 0; }
+            var start = (long)(Position.TotalSeconds * d.SampleRate) % (total - destination.Length);
+            d.Seek(start);
+            var frames = new float[destination.Length * d.Channels];
+            var got = d.Read(frames) / d.Channels;
+            for (var i = 0; i < got; i++)
+            {
+                float sum = 0;
+                for (var c = 0; c < d.Channels; c++) sum += frames[i * d.Channels + c];
+                destination[i] = sum / d.Channels;
+            }
+            return got;
+        }
+
+#pragma warning disable CS0067 // nothing ends or changes title in a picture
+        public event Action? TrackEnded;
+        public event Action<string>? StreamTitleChanged;
+#pragma warning restore CS0067
+        public void Dispose() => _decoder?.Dispose();
+    }
+
+    /// <summary>cliamp's station list and the Meditative station's songs, from saved copies.</summary>
+    private sealed class Cliamp : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var file = request.RequestUri!.AbsolutePath switch
+            {
+                "/stations" => "stations.json",
+                "/meditative/tracks" => "meditative-tracks.json",
+                _ => null,
+            };
+            return Task.FromResult(file is null
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(File.ReadAllText(Path.Combine(Fixtures, file))) });
+        }
+    }
+}

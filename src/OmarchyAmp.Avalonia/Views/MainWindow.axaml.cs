@@ -1,0 +1,258 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using OmarchyAmp.Avalonia.Services;
+using OmarchyAmp.Avalonia.ViewModels;
+using OmarchyAmp.Core;
+
+namespace OmarchyAmp.Avalonia.Views;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly DispatcherTimer _frameTimer;
+    private TimeSpan _lastFrame;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+            e.DragEffects = e.DataTransfer.TryGetFiles() is { Length: > 0 } ? DragDropEffects.Copy : DragDropEffects.None);
+        AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            var paths = (e.DataTransfer.TryGetFiles() ?? []).Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+            Vm?.AddPaths(paths, autoPlay: true);
+        });
+        Scroller.SizeChanged += (_, _) => FitLayout();
+        PlayerPanel.SizeChanged += (_, _) => FitLayout();
+        EqualizerPanel.SizeChanged += (_, _) => FitLayout();
+        EqualizerPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) FitLayout(); };
+        DataContextChanged += (_, _) =>
+        {
+            if (Vm is { } vm) vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedTab)) FitLayout(); };
+        };
+        // ~60 fps for the visualizer and clock.
+        _frameTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => OnFrame());
+    }
+
+    private MainViewModel? Vm => DataContext as MainViewModel;
+
+    /// <summary>The least room the playlist (or the radio tab, with its search and URL rows) gets before the window scrolls.</summary>
+    private const double MinPlaylistHeight = 160;
+    private const double MinRadioHeight = 300;
+
+    /// <summary>
+    /// Fills the window exactly when everything fits; otherwise grows past it (so the scroll bar
+    /// appears) far enough to keep the playlist usable and the bottom bar clear of it.
+    /// </summary>
+    private void FitLayout()
+    {
+        var margin = LayoutRoot.Margin;
+        var needed = margin.Top + margin.Bottom
+                     + PlayerPanel.Bounds.Height
+                     + (EqualizerPanel.IsVisible ? EqualizerPanel.Bounds.Height + EqualizerPanel.Margin.Top : 0)
+                     + (Vm?.SelectedTab == 1 ? MinRadioHeight : MinPlaylistHeight) + 8
+                     + BottomBar.Bounds.Height + BottomBar.Margin.Top;
+        var target = Math.Max(Scroller.Bounds.Height, needed) - margin.Top - margin.Bottom;
+        if (double.IsNaN(LayoutRoot.Height) || Math.Abs(LayoutRoot.Height - target) > 0.5) LayoutRoot.Height = target;
+    }
+
+    /// <summary>Set by the app: the visualizer follows its palette.</summary>
+    public ThemeService? ThemeSource
+    {
+        get;
+        set
+        {
+            if (field is not null) field.Changed -= Spectrum.SetPalette;
+            field = value;
+            if (value is null) return;
+            Spectrum.SetPalette(value.Palette);
+            value.Changed += Spectrum.SetPalette;
+        }
+    }
+
+    /// <summary>The Theme button: a picker showing every theme in its own colours.</summary>
+    private async void OnChooseTheme(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || ThemeSource is not { } theme) return;
+        var chosen = await new ThemeDialog(theme, vm.ThemeChoice).ShowDialog<string?>(this);
+        if (chosen is not null) vm.ThemeChoice = chosen;
+    }
+
+    /// <summary>T: the next theme in the menu's order (back to System after the last).</summary>
+    private void NextTheme()
+    {
+        if (Vm is not { } vm) return;
+        var choices = BuiltInThemes.Choices.ToList();
+        vm.ThemeChoice = choices[(choices.IndexOf(vm.ThemeChoice) + 1) % choices.Count];
+        vm.Status = $"Theme: {vm.ThemeChoice}";
+    }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        _frameTimer.Start();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _frameTimer.Stop();
+        if (ThemeSource is { } theme) theme.Changed -= Spectrum.SetPalette;
+        base.OnClosed(e);
+    }
+
+    private void OnFrame()
+    {
+        if (Vm is not { } vm) return;
+        var now = _clock.Elapsed;
+        var elapsed = (now - _lastFrame).TotalSeconds;
+        _lastFrame = now;
+        vm.Tick(elapsed);
+        Spectrum.SetFrame(vm.Analyzer.Levels, vm.Analyzer.Peaks, vm.Wave);
+    }
+
+    // Keys follow Winamp (Z X C V B) and cliamp (space, arrows, s, r).
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || Vm is not { } vm) return;
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (ctrl && e.Key == Key.L) { OpenUrlBox(); e.Handled = true; return; }
+        // Typing in a text box (the station filter, a URL) mustn't trigger the single-key shortcuts.
+        if ((e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not null && !ctrl) return;
+        e.Handled = true;
+        switch (e.Key)
+        {
+            case Key.O when ctrl: OnOpenFiles(this, new RoutedEventArgs()); break;
+            case Key.Space: vm.PlayPauseCommand.Execute(null); break;
+            case Key.Z: vm.PreviousCommand.Execute(null); break;
+            case Key.X: vm.PlayCommand.Execute(null); break;
+            case Key.C: vm.PauseCommand.Execute(null); break;
+            case Key.V when shift: vm.StopCommand.Execute(null); break;
+            case Key.V: vm.CycleVisualizerCommand.Execute(null); break;
+            case Key.T: NextTheme(); break;
+            case Key.B: vm.NextCommand.Execute(null); break;
+            case Key.S: vm.ToggleShuffleCommand.Execute(null); break;
+            case Key.M: vm.ToggleMonoCommand.Execute(null); break;
+            case Key.OemOpenBrackets: vm.SlowerCommand.Execute(null); break;
+            case Key.OemCloseBrackets: vm.FasterCommand.Execute(null); break;
+            case Key.OemPipe or Key.OemBackslash: vm.ResetSpeedCommand.Execute(null); break;
+            case Key.E when shift: vm.Equalizer.CyclePreset(+1); vm.EqualizerVisible = true; break;
+            case Key.E: vm.ToggleEqualizerCommand.Execute(null); break;
+            case Key.R: vm.CycleRepeatCommand.Execute(null); break;
+            case Key.Left: vm.SeekBy(shift ? -30 : -5); break;
+            case Key.Right: vm.SeekBy(shift ? 30 : 5); break;
+            case Key.Up when ctrl: vm.NudgeVolume(0.05); break;
+            case Key.Down when ctrl: vm.NudgeVolume(-0.05); break;
+            case Key.Add or Key.OemPlus: vm.NudgeVolume(0.05); break;
+            case Key.Subtract or Key.OemMinus: vm.NudgeVolume(-0.05); break;
+            case Key.Delete when vm.SelectedTab == 0: vm.RemoveSelected(); break;
+            case Key.Enter when vm.SelectedIndex >= 0: vm.PlayIndex(vm.SelectedIndex); break;
+            default: e.Handled = false; break;
+        }
+    }
+
+    private void OpenUrlBox()
+    {
+        if (Vm is not { } vm) return;
+        vm.SelectedTab = 1;
+        Dispatcher.UIThread.Post(() => UrlBox.Focus(), DispatcherPriority.Input);
+    }
+
+    private void OnPlaylistTab(object? sender, RoutedEventArgs e) => SelectTab(sender, 0);
+
+    private void OnRadioTab(object? sender, RoutedEventArgs e) => SelectTab(sender, 1);
+
+    private void SelectTab(object? sender, int tab)
+    {
+        if (Vm is { } vm) vm.SelectedTab = tab;
+        // Clicking the tab that's already open would un-check it; keep it checked (the binding stays).
+        if (sender is ToggleButton button) button.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+    }
+
+    private void OnStationDoubleTapped(object? sender, TappedEventArgs e) => Vm?.Radio.PlaySelectedCommand.Execute(null);
+
+    private void OnStationListKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        if (e.Key == Key.Enter) { vm.Radio.PlaySelectedCommand.Execute(null); e.Handled = true; }
+        else if (e.Key == Key.Right && vm.Radio.Selected is { HasTracks: true }) { vm.Radio.OpenTracksCommand.Execute(null); e.Handled = true; }
+        else if (e.Key == Key.Delete) { vm.Radio.RemoveSelectedCommand.Execute(null); e.Handled = true; }
+    }
+
+    private void OnStationTrackDoubleTapped(object? sender, TappedEventArgs e) => Vm?.Radio.PlaySelectedTrackCommand.Execute(null);
+
+    private void OnStationTrackKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        if (e.Key == Key.Enter) { vm.Radio.PlaySelectedTrackCommand.Execute(null); e.Handled = true; }
+        else if (e.Key is Key.Back or Key.Left) { vm.Radio.BackToStationsCommand.Execute(null); e.Handled = true; }
+    }
+
+    private void OnStationFilterKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Vm is not { } vm || vm.Radio.ShowingTracks) return;
+        vm.Radio.SearchOnlineCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void OnUrlKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Vm is not { } vm) return;
+        vm.Radio.PlayUrlCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private void OnPlaylistDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (Vm is { SelectedIndex: >= 0 } vm) vm.PlayIndex(vm.SelectedIndex);
+    }
+
+    private void OnBandReset(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: EqBandViewModel band }) band.GainDb = 0;
+    }
+
+    private void OnPreampReset(object? sender, TappedEventArgs e)
+    {
+        if (Vm is { } vm) vm.Equalizer.PreampDb = 0;
+    }
+
+    private void OnSpeedWheel(object? sender, PointerWheelEventArgs e)
+    {
+        Vm?.NudgeSpeed(e.Delta.Y > 0 ? 0.05 : -0.05);
+        e.Handled = true;
+    }
+
+    private void OnTimePressed(object? sender, PointerPressedEventArgs e) => Vm?.ToggleTimeModeCommand.Execute(null);
+
+    private void OnVisualizerPressed(object? sender, PointerPressedEventArgs e) => Vm?.CycleVisualizerCommand.Execute(null);
+
+    private async void OnOpenFiles(object? sender, RoutedEventArgs e)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Add music",
+            AllowMultiple = true,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("Audio and playlists") { Patterns = Playlist.SupportedExtensions.Concat(PlaylistFiles.Extensions).Select(x => "*" + x).ToList() },
+                FilePickerFileTypes.All,
+            ],
+        });
+        Vm?.AddPaths(files.Select(f => f.TryGetLocalPath()).OfType<string>(), autoPlay: true);
+    }
+
+    private async void OnOpenFolder(object? sender, RoutedEventArgs e)
+    {
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Add a music folder", AllowMultiple = false });
+        Vm?.AddPaths(folders.Select(f => f.TryGetLocalPath()).OfType<string>(), autoPlay: true);
+    }
+}

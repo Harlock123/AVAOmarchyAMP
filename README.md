@@ -1,0 +1,117 @@
+# AVAOmarchyAMP
+
+A retro, Winamp-style music player for the desktop, in C# on .NET 10 and Avalonia 12. It's inspired
+by [cliamp](https://github.com/bjarneo/cliamp), Bjarne Øverli's terminal music player, and brings
+the same idea to a native window on Windows, macOS and Linux, on both x64 and ARM64. On an
+[Omarchy](https://omarchy.org) desktop it wears your current theme and follows it when you switch.
+
+![AVAOmarchyAMP playing, in Omarchy's Tokyo Night theme](docs/manual/images/player.png)
+
+📖 **User guide:** [PDF](docs/manual/AVAOmarchyAMP-User-Guide.pdf) · [Word](docs/manual/AVAOmarchyAMP-User-Guide.docx): every feature, step by step, with pictures.
+
+## What it does (so far)
+
+- **Local playback**: MP3, Ogg Vorbis and WAV are decoded in managed code. FLAC, M4A/AAC, Opus,
+  WMA and AIFF are decoded by `ffmpeg`, if it's installed.
+- **Visualizer**: a 32-band spectrum analyzer with LED segments and falling peak caps, or an
+  oscilloscope. It's kept in sync with what you hear, not with what was decoded. Click it (or
+  press **V**) to switch between bars, scope and off.
+- **Equalizer**: 10 bands at Winamp's centres (60 Hz to 16 kHz, ±12 dB), a preamp, 15 presets
+  (Rock, Pop, Jazz, Classical, Bass Boost and more) and a live response curve. Edits take effect
+  within about a quarter of a second, and a soft clipper keeps big boosts from cracking. Press
+  **E** (or the EQ button) to show it, **Shift+E** for the next preset, and double-click a slider
+  to zero it.
+- **Speed and mono**: play anything at 0.25× to 2× with its pitch kept (good for podcasts and
+  audiobooks, or slowing a solo down to learn it), and fold stereo to mono for one earbud or a
+  single speaker. The **−** / **+** buttons step through common speeds, the mouse wheel over the
+  readout fine-tunes by 0.05, and clicking the readout goes back to 1×. Live radio always plays at
+  1×, since a stream can't be played faster than it arrives.
+- **Internet radio**: the Radio tab lists cliamp's stations (Lofi, Synthwave, Omarchy, Chiptunes,
+  Amiga, the NCS channels and more, refreshed live from radio.cliamp.stream), the Omarchy anthem
+  that Omarchy's cliamp config plays on first launch, and your own stations. Type to filter, or
+  press **Search online** to find any of the tens of thousands of stations on
+  [Radio Browser](https://www.radio-browser.info). Double-click to tune in. cliamp's stations also
+  list their songs: press **Tracks ›** (or → on a station) to browse a station's tracks with
+  artist, album and play counts, filter them, and double-click one to play it. The station's next
+  tracks follow, as on an album, honouring Shuffle and Repeat. You can also add one track or the
+  whole list to your playlist. The station's "now
+  playing" title shows next to its name. A dropped stream reconnects by itself, up to three times.
+- **Files on the web**: a track or file on a server (like cliamp's station tracks or the Omarchy
+  anthem) plays as a file, with its length, a working seek bar and speed control. It's fetched in
+  pieces as it plays, so it starts at once and never downloads more than it needs.
+- **HTTP streams**: paste any stream, `.m3u` or `.pls` URL into the Radio tab (**Ctrl+L**), pass
+  it on the command line, or put it in a playlist file. MP3 streams (nearly every station) are
+  decoded in managed code on every platform. AAC, Ogg, Opus and HLS go through `ffmpeg`.
+- **Playlist**: add files, whole folders, M3U/PLS playlists or stream URLs (button, Ctrl+O, drag and
+  drop, or the command line), shuffle, and repeat (off, all, one).
+- **Themes**: the **Theme** button (bottom right) opens a picker showing every theme as a card in
+  its own colours; click one to try it on the whole app, then OK to keep it or Cancel to go back.
+  **T** steps to the next theme without the picker. **System**, the
+  default, wears your Omarchy theme (`~/.local/state/omarchy/current/theme/colors.toml`) and follows
+  it when you switch. Off Omarchy, System uses the built-in Dark or Light, matching the computer's
+  light or dark setting (all that Windows and macOS expose). Otherwise pick one of the sixteen
+  built-in themes AVAERD has: Dark, Nord, Dracula, Solarized, Monokai, Gruvbox, One Dark,
+  Tokyo Night, Catppuccin, Sepia and the high-contrast ones. The choice is remembered.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| Z X C Shift+V B | Previous, play, pause, stop, next (Winamp's layout) |
+| ← / → | Seek 5 s (Shift: 30 s) |
+| + / − or Ctrl+↑ / Ctrl+↓ | Volume |
+| S / R | Shuffle / cycle repeat |
+| M | Mono on / off |
+| [ / ] / \\ | Slower / faster / back to 1× |
+| V | Visualizer: bars, scope, off |
+| T | Next theme |
+| E / Shift+E | Show or hide the equalizer / next EQ preset |
+| Enter, double-click | Play the selected track |
+| Delete | Remove the selected track |
+| Ctrl+O | Add files |
+| Ctrl+L | Open a stream URL (Radio tab) |
+| Z / B on the radio | Previous / next station |
+
+Click the clock to switch between elapsed and remaining time.
+
+Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme and your stations are remembered in
+`~/.config/AVAOmarchyAMP/settings.json` (`%APPDATA%\AVAOmarchyAMP` on Windows).
+
+| The equalizer, on the Rock preset | cliamp's stations | A station's songs |
+|---|---|---|
+| ![The equalizer, on the Rock preset](docs/manual/images/equalizer.png) | ![The Radio tab with cliamp's stations](docs/manual/images/radio.png) | ![The Meditative station's songs](docs/manual/images/tracks.png) |
+
+| The theme picker | Catppuccin Latte | Nord |
+|---|---|---|
+| ![The theme picker](docs/manual/images/theme-picker.png) | ![Catppuccin Latte](docs/manual/images/theme-catppuccin-latte.png) | ![Nord](docs/manual/images/theme-nord.png) |
+
+The pictures are taken from the app itself by `docs/manual/build.sh`, which also builds the user
+guide (it needs Node, ImageMagick and LibreOffice). The music in them is made up for the pictures.
+
+## Build and run
+
+```bash
+dotnet build AVAOmarchyAMP.slnx
+dotnet test AVAOmarchyAMP.slnx
+dotnet run --project src/OmarchyAmp.Avalonia -- ~/Music          # files or folders to queue
+```
+
+Publish a self-contained single file for any platform:
+
+```bash
+dotnet publish src/OmarchyAmp.Avalonia -c Release -r linux-arm64 --self-contained \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+```
+
+(`win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64` and `linux-arm64` all work. CI builds
+every one of them.)
+
+## Roadmap
+
+Following cliamp: Navidrome/Jellyfin/Plex, yt-dlp, a control CLI, and Lua plugins.
+
+## Licence
+
+MIT: see [LICENSE](LICENSE). Third-party components are listed in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

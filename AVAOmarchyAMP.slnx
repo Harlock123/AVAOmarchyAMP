@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OmarchyAmp.Audio/OmarchyAmp.Audio.csproj" />
+    <Project Path="src/OmarchyAmp.Avalonia/OmarchyAmp.Avalonia.csproj" />
+    <Project Path="src/OmarchyAmp.Core/OmarchyAmp.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OmarchyAmp.Tests/OmarchyAmp.Tests.csproj" />
+  </Folder>
+</Solution>

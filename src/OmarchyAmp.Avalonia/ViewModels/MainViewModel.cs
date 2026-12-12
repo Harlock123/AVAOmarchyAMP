@@ -1,0 +1,614 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using OmarchyAmp.Audio;
+using OmarchyAmp.Avalonia.Controls;
+using OmarchyAmp.Core;
+
+namespace OmarchyAmp.Avalonia.ViewModels;
+
+/// <summary>
+/// The player window's state: the playlist, transport, time and the visualizer's frames. The
+/// window calls <see cref="Tick"/> once per rendered frame.
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject, IDisposable
+{
+    private const int ScopePoints = 512;
+
+    private readonly IPlayer _player;
+    private readonly Playlist _playlist = new();
+    private readonly float[] _samples = new float[SpectrumAnalyzer.FftSize];
+    private readonly float[] _wave = new float[ScopePoints];
+    private SpectrumAnalyzer _analyzer = new();
+    private readonly string? _settingsPath;
+    private readonly DispatcherTimer _saveTimer;
+    private bool _updatingPosition;
+    private TimeSpan? _pendingSeek;
+
+    // What's playing: a playlist track, or a station straight from the Radio tab.
+    private RadioStation? _station;
+    // ...or a song from a station's track list; the list's next songs follow it.
+    private (RadioStation Station, IReadOnlyList<StationTrack> Tracks, int Index)? _stationTracks;
+    private string? _location;
+    private string _nowPlayingName = "";
+    private int _generation;   // bumped by every start/stop, so a slow connect can't override a newer choice
+    private int _reconnects;
+    private bool _connecting;
+    private const int MaxReconnects = 3;
+
+    /// <param name="settingsPath">Where settings are saved; null for the default location.</param>
+    /// <param name="directory">Where stations and their tracks come from; null for the internet (cliamp and Radio Browser).</param>
+    public MainViewModel(IPlayer player, AppSettings? settings = null, string? settingsPath = null, RadioDirectory? directory = null)
+    {
+        _player = player;
+        _settingsPath = settingsPath;
+        settings ??= new AppSettings();
+        Volume = Math.Clamp(settings.Volume, 0, 1);
+        VisualizerMode = Enum.TryParse<VisualizerMode>(settings.Visualizer, out var mode) ? mode : VisualizerMode.Bars;
+        EqualizerVisible = settings.EqualizerVisible;
+        SelectedTab = settings.Tab is 0 or 1 ? settings.Tab : 0;
+        Mono = settings.Mono;
+        ThemeChoice = BuiltInThemes.Normalise(settings.Theme);
+        Speed = double.IsFinite(settings.Speed) ? Math.Clamp(settings.Speed, TimeStretcher.MinSpeed, TimeStretcher.MaxSpeed) : 1;
+        Equalizer = new EqualizerViewModel(player.Equalizer, settings.Equalizer);
+        _player.Volume = (float)Volume;
+        _player.Mono = Mono;
+        _player.Speed = Speed;
+
+        // Changes are saved a second after the last one, and again on exit.
+        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveSettings(); };
+        Equalizer.Changed += ScheduleSave;
+        Radio = new RadioViewModel(directory ?? new RadioDirectory(HttpSource.Client), settings.MyStations, PlayStation, AddStationToPlaylist,
+            PlayStationTrack, AddStationTracksToPlaylist);
+        Radio.MyStationsChanged += ScheduleSave;
+        _player.TrackEnded += () => Dispatcher.UIThread.Post(OnTrackEnded);
+        _player.StreamTitleChanged += _ => Dispatcher.UIThread.Post(ShowNowPlaying);
+        _playlist.Changed += RebuildItems;
+        if (!player.IsAvailable) Status = player.Problem ?? "No audio output.";
+    }
+
+    public ObservableCollection<TrackItem> Tracks { get; } = [];
+    public EqualizerViewModel Equalizer { get; }
+    public RadioViewModel Radio { get; }
+
+    /// <summary>Starts loading cliamp's live station list (the built-in copy shows until it arrives).</summary>
+    public Task LoadStationsAsync() => Radio.RefreshCliampAsync();
+    public SpectrumAnalyzer Analyzer => _analyzer;
+    public float[] Wave => _wave;
+
+    [ObservableProperty] public partial string TrackTitle { get; set; } = "AVAOmarchyAMP";
+    [ObservableProperty] public partial string TrackInfo { get; set; } = "Drop music here, or press Ctrl+O";
+    [ObservableProperty] public partial string TimeDisplay { get; set; } = "0:00";
+    [ObservableProperty] public partial string Status { get; set; } = "";
+    [ObservableProperty] public partial bool IsPlaying { get; set; }
+    [ObservableProperty] public partial string StateText { get; set; } = "■ IDLE";
+    [ObservableProperty] public partial bool IsSeekable { get; set; } = true;
+    /// <summary>0: the playlist, 1: the radio.</summary>
+    [ObservableProperty] public partial int SelectedTab { get; set; }
+    [ObservableProperty] public partial bool ShowRemaining { get; set; }
+    [ObservableProperty] public partial double DurationSeconds { get; set; } = 1;
+    [ObservableProperty] public partial double PositionSeconds { get; set; }
+    [ObservableProperty] public partial double Volume { get; set; } = 0.8;
+    [ObservableProperty] public partial int SelectedIndex { get; set; } = -1;
+    [ObservableProperty] public partial VisualizerMode VisualizerMode { get; set; } = VisualizerMode.Bars;
+    [ObservableProperty] public partial bool EqualizerVisible { get; set; }
+
+    partial void OnVisualizerModeChanged(VisualizerMode value) => ScheduleSave();
+
+    /// <summary>"System" (the default) or a built-in theme's name; the app repaints when it changes.</summary>
+    [ObservableProperty] public partial string ThemeChoice { get; set; } = BuiltInThemes.System;
+
+    public event Action<string>? ThemeChosen;
+
+    partial void OnThemeChoiceChanged(string value)
+    {
+        ThemeChosen?.Invoke(value);
+        ScheduleSave();
+    }
+    partial void OnEqualizerVisibleChanged(bool value) => ScheduleSave();
+    partial void OnSelectedTabChanged(int value) => ScheduleSave();
+
+    // ---- Mono and speed -----------------------------------------------------------------
+
+    /// <summary>The speeds the buttons and [ ] keys step through; the mouse wheel on the readout fine-tunes by 0.05.</summary>
+    private static readonly double[] SpeedSteps = [0.25, 0.5, 0.75, 0.8, 0.9, 1.0, 1.1, 1.2, 1.25, 1.5, 1.75, 2.0];
+
+    [ObservableProperty] public partial bool Mono { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SpeedText), nameof(SpeedChanged))]
+    public partial double Speed { get; set; } = 1;
+
+    public string SpeedText => $"{Speed:0.00}\u00d7";
+    public bool SpeedChanged => Math.Abs(Speed - 1) > 0.001;
+
+    partial void OnMonoChanged(bool value)
+    {
+        if (_player is null) return; // still constructing
+        _player.Mono = value;
+        ScheduleSave();
+    }
+
+    partial void OnSpeedChanged(double value)
+    {
+        if (_player is null) return;
+        _player.Speed = value;
+        if (_player.IsLive && SpeedChanged) Status = "Live streams always play at 1\u00d7.";
+        ScheduleSave();
+    }
+
+    [RelayCommand]
+    private void ToggleMono() => Mono = !Mono;
+
+    [RelayCommand]
+    private void Faster() => Speed = SpeedSteps.FirstOrDefault(s => s > Speed + 0.001, TimeStretcher.MaxSpeed);
+
+    [RelayCommand]
+    private void Slower() => Speed = SpeedSteps.LastOrDefault(s => s < Speed - 0.001, TimeStretcher.MinSpeed);
+
+    [RelayCommand]
+    private void ResetSpeed() => Speed = 1;
+
+    /// <summary>Fine adjustment (the mouse wheel over the speed readout).</summary>
+    public void NudgeSpeed(double delta) =>
+        Speed = Math.Round(Math.Clamp(Speed + delta, TimeStretcher.MinSpeed, TimeStretcher.MaxSpeed) * 20) / 20;
+
+    [RelayCommand]
+    private void ToggleEqualizer() => EqualizerVisible = !EqualizerVisible;
+
+    private void ScheduleSave()
+    {
+        if (_saveTimer is null) return; // still constructing
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    public void SaveSettings() => new AppSettings
+    {
+        Volume = Volume,
+        Visualizer = VisualizerMode.ToString(),
+        Theme = ThemeChoice,
+        EqualizerVisible = EqualizerVisible,
+        Tab = SelectedTab,
+        Mono = Mono,
+        Speed = Speed,
+        Equalizer = Equalizer.Settings,
+        MyStations = Radio.MyStations,
+    }.Save(_settingsPath);
+
+    public bool Shuffle
+    {
+        get => _playlist.Shuffle;
+        set { _playlist.Shuffle = value; OnPropertyChanged(); }
+    }
+
+    public string RepeatText => _playlist.Repeat switch
+    {
+        RepeatMode.All => "Repeat: all",
+        RepeatMode.One => "Repeat: one",
+        _ => "Repeat: off",
+    };
+
+    public bool RepeatOn => _playlist.Repeat != RepeatMode.Off;
+
+    partial void OnVolumeChanged(double value)
+    {
+        if (_player is null) return; // still constructing
+        _player.Volume = (float)value;
+        ScheduleSave();
+    }
+
+    partial void OnPositionSecondsChanged(double value)
+    {
+        // A change that didn't come from Tick came from the user dragging the seek bar.
+        if (!_updatingPosition && _player.State != PlaybackState.Stopped && !_player.IsLive) _pendingSeek = TimeSpan.FromSeconds(value);
+    }
+
+    // ---- Playlist -------------------------------------------------------------------------
+
+    /// <summary>Adds files and folders; starts playing the first new track if nothing is playing.</summary>
+    public void AddPaths(IEnumerable<string> paths, bool autoPlay = false)
+    {
+        var firstNew = _playlist.Tracks.Count;
+        var added = _playlist.Add(paths);
+        if (added == 0) return;
+        Status = $"Added {added} track{(added == 1 ? "" : "s")}.";
+        if (autoPlay && _player.State == PlaybackState.Stopped) PlayIndex(firstNew);
+    }
+
+    public void PlayIndex(int index)
+    {
+        if (_playlist.Select(index) is { } track) Start(track);
+    }
+
+    public void RemoveSelected()
+    {
+        var index = SelectedIndex;
+        if (index < 0) return;
+        var wasCurrent = index == _playlist.CurrentIndex;
+        _playlist.RemoveAt(index);
+        if (wasCurrent) StopPlayback();
+        SelectedIndex = Math.Min(index, Tracks.Count - 1);
+    }
+
+    [RelayCommand]
+    private void ClearPlaylist()
+    {
+        StopPlayback();
+        _playlist.Clear();
+        TrackTitle = "AVAOmarchyAMP";
+        TrackInfo = "Drop music here, or press Ctrl+O";
+    }
+
+    private void RebuildItems()
+    {
+        Tracks.Clear();
+        for (var i = 0; i < _playlist.Tracks.Count; i++)
+            Tracks.Add(new TrackItem(_playlist.Tracks[i], i + 1) { IsCurrent = i == _playlist.CurrentIndex });
+    }
+
+    private void MarkCurrent()
+    {
+        for (var i = 0; i < Tracks.Count; i++) Tracks[i].IsCurrent = i == _playlist.CurrentIndex;
+    }
+
+    // ---- Transport ------------------------------------------------------------------------
+
+    [RelayCommand]
+    private void PlayPause()
+    {
+        switch (_player.State)
+        {
+            case PlaybackState.Playing: _player.Pause(); break;
+            case PlaybackState.Paused: _player.Resume(); break;
+            default: StartFromStopped(); break;
+        }
+        IsPlaying = _player.State == PlaybackState.Playing;
+    }
+
+    [RelayCommand]
+    private void Play()
+    {
+        if (_player.State == PlaybackState.Paused) { _player.Resume(); IsPlaying = true; return; }
+        if (_stationTracks is { } list && (SelectedIndex < 0 || SelectedIndex == _playlist.CurrentIndex)) { PlayStationTrack(list.Station, list.Tracks, list.Index); return; }
+        if (_station is not null && (SelectedIndex < 0 || SelectedIndex == _playlist.CurrentIndex)) { PlayStation(_station); return; }
+        var track = SelectedIndex >= 0 && SelectedIndex != _playlist.CurrentIndex ? _playlist.Select(SelectedIndex) : _playlist.Current ?? _playlist.Next();
+        if (track is not null) Start(track);
+    }
+
+    private void StartFromStopped()
+    {
+        if (_stationTracks is { } list) { PlayStationTrack(list.Station, list.Tracks, list.Index); return; }
+        if (_station is not null) { PlayStation(_station); return; }
+        var track = _playlist.Current ?? (SelectedIndex >= 0 ? _playlist.Select(SelectedIndex) : _playlist.Next());
+        if (track is not null) Start(track);
+    }
+
+    [RelayCommand]
+    private void Pause()
+    {
+        if (_player.State == PlaybackState.Playing) _player.Pause();
+        else if (_player.State == PlaybackState.Paused) _player.Resume();
+        IsPlaying = _player.State == PlaybackState.Playing;
+    }
+
+    [RelayCommand]
+    private void Stop() => StopPlayback();
+
+    /// <summary>Next track; on the radio, the next station in the list.</summary>
+    [RelayCommand]
+    private void Next()
+    {
+        if (_stationTracks is not null) { StepStationTrack(+1, automatic: false); return; }
+        if (_station is not null) { if (Radio.Neighbour(_station.Url, +1) is { } next) PlayStation(next); return; }
+        if (_playlist.Next() is { } track) Start(track);
+    }
+
+    [RelayCommand]
+    private void Previous()
+    {
+        if (_stationTracks is not null && !(_player.State != PlaybackState.Stopped && _player.Position > TimeSpan.FromSeconds(3)))
+        {
+            StepStationTrack(-1, automatic: false);
+            return;
+        }
+        if (_station is not null) { if (Radio.Neighbour(_station.Url, -1) is { } previous) PlayStation(previous); return; }
+        // Like Winamp: a few seconds in, "previous" restarts the track.
+        if (_player.State != PlaybackState.Stopped && !_player.IsLive && _player.Position > TimeSpan.FromSeconds(3))
+        {
+            _player.Seek(TimeSpan.Zero);
+            return;
+        }
+        if (_playlist.Previous() is { } track) Start(track);
+    }
+
+    /// <summary>Tunes in to a station (it isn't added to the playlist).</summary>
+    public void PlayStation(RadioStation station)
+    {
+        _stationTracks = null;
+        _station = station;
+        _reconnects = 0;
+        Open(station.Url, station.Name);
+    }
+
+    /// <summary>Plays one song from a station's list; the songs after it follow, as on an album.</summary>
+    public void PlayStationTrack(RadioStation station, IReadOnlyList<StationTrack> tracks, int index)
+    {
+        if (index < 0 || index >= tracks.Count) return;
+        _station = null;
+        _stationTracks = (station, tracks, index);
+        _reconnects = 0;
+        Open(tracks[index].Url, tracks[index].DisplayName);
+        Radio.PlayingUrl = tracks[index].Url;
+    }
+
+    /// <summary>Moves through the station's list, following Shuffle and Repeat like the playlist.</summary>
+    private void StepStationTrack(int step, bool automatic)
+    {
+        if (_stationTracks is not { } list) return;
+        var count = list.Tracks.Count;
+        int next;
+        if (automatic && _playlist.Repeat == RepeatMode.One) next = list.Index;
+        else if (Shuffle && count > 1) { do next = Random.Shared.Next(count); while (next == list.Index); }
+        else
+        {
+            next = list.Index + step;
+            if (next >= count || next < 0)
+            {
+                if (automatic && _playlist.Repeat == RepeatMode.Off) { StopPlayback(); return; }
+                next = (next + count) % count;
+            }
+        }
+        PlayStationTrack(list.Station, list.Tracks, next);
+    }
+
+    public void AddStationTracksToPlaylist(RadioStation station, IEnumerable<StationTrack> tracks)
+    {
+        var added = _playlist.AddEntries(tracks.Select(t => new PlaylistEntry(t.Url, t.DisplayName)));
+        Status = added == 1 ? $"Added 1 track from {station.Name} to the playlist." : $"Added {added} tracks from {station.Name} to the playlist.";
+    }
+
+    public void AddStationToPlaylist(RadioStation station)
+    {
+        if (_playlist.AddStream(station.Url, station.Name) is not null) Status = $"Added {station.Name} to the playlist.";
+    }
+
+    [RelayCommand]
+    private void ToggleShuffle() => Shuffle = !Shuffle;
+
+    [RelayCommand]
+    private void CycleRepeat()
+    {
+        _playlist.Repeat = _playlist.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
+        OnPropertyChanged(nameof(RepeatText));
+        OnPropertyChanged(nameof(RepeatOn));
+    }
+
+    [RelayCommand]
+    private void CycleVisualizer() =>
+        VisualizerMode = VisualizerMode switch { VisualizerMode.Bars => VisualizerMode.Scope, VisualizerMode.Scope => VisualizerMode.Off, _ => VisualizerMode.Bars };
+
+    [RelayCommand]
+    private void ToggleTimeMode() => ShowRemaining = !ShowRemaining;
+
+    public void SeekBy(double seconds)
+    {
+        if (_player.State == PlaybackState.Stopped) return;
+        var target = _player.Position + TimeSpan.FromSeconds(seconds);
+        _player.Seek(target < TimeSpan.Zero ? TimeSpan.Zero : target);
+    }
+
+    public void NudgeVolume(double delta) => Volume = Math.Clamp(Volume + delta, 0, 1);
+
+    private void Start(Track track)
+    {
+        _station = null;
+        _stationTracks = null;
+        _reconnects = 0;
+        SelectedIndex = _playlist.CurrentIndex;
+        MarkCurrent();
+        Open(track.Path, track.Title);
+    }
+
+    /// <summary>
+    /// Opens a file or stream off the UI thread (a station can take seconds to answer), then plays
+    /// it, unless something else was chosen meanwhile.
+    /// </summary>
+    private async void Open(string location, string name)
+    {
+        var generation = ++_generation;
+        var isUrl = PlaylistFiles.IsUrl(location);
+        _location = location;
+        _nowPlayingName = name;
+        _player.Stop(); // silence the old track while the new one connects
+        _connecting = true;
+        TrackTitle = Numbered(name);
+        TrackInfo = isUrl ? "Connecting\u2026" : TrackInfo;
+        Status = isUrl ? $"Connecting to {name}\u2026" : "";
+        Radio.PlayingUrl = _station?.Url ?? (_stationTracks is { } st ? st.Tracks[st.Index].Url : null);
+
+        IAudioDecoder decoder;
+        try
+        {
+            decoder = await Task.Run(() => AudioDecoders.Open(location));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (generation != _generation) return;
+            _connecting = false;
+            Trace.WriteLine($"Could not open {location}: {ex}");
+            if (isUrl && await TryReconnect(generation, ex.Message)) return;
+            Fail(name, ex.Message);
+            return;
+        }
+
+        if (generation != _generation)
+        {
+            _ = Task.Run(decoder.Dispose); // too late: something else was chosen
+            return;
+        }
+        _connecting = false;
+        try
+        {
+            _player.Play(decoder, location);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Fail(name, ex.Message);
+            return;
+        }
+        Started();
+    }
+
+    /// <summary>"MP3", "FLAC"... from the extension; "WEB" for a server file whose address doesn't say.</summary>
+    private static string FormatLabel(string location)
+    {
+        var path = PlaylistFiles.IsUrl(location) && Uri.TryCreate(location, UriKind.Absolute, out var uri) ? uri.AbsolutePath : location;
+        var ext = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
+        return ext.Length is > 0 and <= 4 ? ext : PlaylistFiles.IsUrl(location) ? "WEB" : "AUDIO";
+    }
+
+    private void Fail(string name, string message)
+    {
+        Status = $"Can't play {name}: {message}";
+        TrackInfo = "";
+        IsPlaying = false;
+        MarkCurrent();
+    }
+
+    /// <summary>After a stream drops: waits a little longer each time, then tries again (up to <see cref="MaxReconnects"/>).</summary>
+    private async Task<bool> TryReconnect(int generation, string why)
+    {
+        if (_location is not { } location || _reconnects >= MaxReconnects) return false;
+        _reconnects++;
+        Status = $"{why} Reconnecting ({_reconnects}/{MaxReconnects})\u2026";
+        StateText = "\u21bb RECONNECTING";
+        await Task.Delay(TimeSpan.FromSeconds(2 * _reconnects));
+        if (generation != _generation) return true; // the user moved on: nothing more to do
+        var reconnects = _reconnects;
+        Open(location, _nowPlayingName);
+        _reconnects = reconnects;
+        return true;
+    }
+
+    private void Started()
+    {
+        if (_player.SampleRate != _analyzer.SampleRate) _analyzer = new SpectrumAnalyzer(sampleRate: _player.SampleRate);
+        var channels = _player.Channels == 1 ? "mono" : _player.Channels == 2 ? "stereo" : $"{_player.Channels} ch";
+        var rate = $"{_player.SampleRate / 1000.0:0.#} kHz";
+        IsSeekable = !_player.IsLive;
+
+        if (_station is null && _stationTracks is null && _playlist.Current is { } track)
+        {
+            track.Duration = _player.Duration;
+            if (Tracks.ElementAtOrDefault(_playlist.CurrentIndex) is { } item)
+                item.DurationText = track.Duration is { } d ? TimeText.Format(d) : track.IsStream ? "stream" : "";
+        }
+        DurationSeconds = Math.Max(1, _player.Duration?.TotalSeconds ?? 1);
+
+        TrackInfo = _player.IsLive
+            ? string.Join(" \u00b7 ", new[] { "STREAM", _player.BitRateKbps is { } br ? $"{br} kbps" : null, rate, channels, SpeedChanged ? "1\u00d7 (live)" : null }.OfType<string>())
+            : $"{FormatLabel(_location ?? "")} \u00b7 {rate} \u00b7 {channels}";
+        Status = "";
+        IsPlaying = true;
+        ShowNowPlaying();
+    }
+
+    /// <summary>The title line: the track, or the station with what it's playing now.</summary>
+    private void ShowNowPlaying()
+    {
+        if (_player.State == PlaybackState.Stopped && !_connecting) return;
+        // A URL added without a name is better called by the station's own name (its icy-name header).
+        var name = _station is null && _stationTracks is null && _playlist.Current is { IsStream: true, HasOwnTitle: false } && _player.StationName is { Length: > 0 } station
+            ? station
+            : _nowPlayingName;
+        TrackTitle = _player.StreamTitle is { Length: > 0 } now ? $"{Numbered(name)} \u2014 {now}" : Numbered(name);
+    }
+
+    private string Numbered(string name) =>
+        _stationTracks is { } list ? $"{list.Station.Name}: {name}"
+        : _station is null && _playlist.CurrentIndex >= 0 ? $"{_playlist.CurrentIndex + 1}. {name}"
+        : name;
+
+    private void StopPlayback()
+    {
+        _generation++; // cancels a connect or reconnect in progress
+        _connecting = false;
+        _player.Stop();
+        _pendingSeek = null;
+        IsPlaying = false;
+        SetPosition(0);
+        TimeDisplay = "0:00";
+        StateText = "\u25a0 IDLE";
+        if (Status.StartsWith("Connecting", StringComparison.Ordinal)) Status = "";
+    }
+
+    private async void OnTrackEnded()
+    {
+        var generation = _generation;
+        // A stream that dropped (rather than a file that finished) gets reconnected.
+        if (_player.LastError is { } error && _location is not null && PlaylistFiles.IsUrl(_location))
+        {
+            if (await TryReconnect(generation, error)) return;
+            StopPlayback();
+            Status = $"{_nowPlayingName}: {error}";
+            return;
+        }
+        if (_station is not null) { StopPlayback(); return; }
+        if (_stationTracks is not null) { StepStationTrack(+1, automatic: true); return; }
+        if (_playlist.Next(automatic: true) is { } track) Start(track);
+        else StopPlayback();
+    }
+
+    // ---- Per-frame ------------------------------------------------------------------------
+
+    /// <summary>Advances the clock, the seek bar and the visualizer by one frame.</summary>
+    public void Tick(double elapsedSeconds)
+    {
+        if (_pendingSeek is { } seek)
+        {
+            _pendingSeek = null;
+            _player.Seek(seek);
+        }
+
+        var state = _player.State;
+        IsPlaying = state == PlaybackState.Playing;
+        StateText = _connecting ? "\u2026 CONNECTING"
+            : state == PlaybackState.Paused ? "\u2016 PAUSED"
+            : state == PlaybackState.Stopped ? (StateText.Contains("RECONNECTING") ? StateText : "\u25a0 IDLE")
+            : _player.IsBuffering ? "\u25cc BUFFERING"
+            : _player.IsLive ? "\u25cf LIVE" : "\u25b6 PLAYING";
+        // Half a minute of good playback earns a fresh set of reconnect attempts.
+        if (state == PlaybackState.Playing && _reconnects > 0 && _player.Position > TimeSpan.FromSeconds(30)) _reconnects = 0;
+        if (state != PlaybackState.Stopped)
+        {
+            var position = _player.Position;
+            SetPosition(_player.IsLive ? 0 : position.TotalSeconds); // a stream's clock runs, its seek bar doesn't
+            var duration = _player.Duration;
+            TimeDisplay = ShowRemaining && duration is { } d ? TimeText.Format(d - position, negative: true) : TimeText.Format(position);
+        }
+
+        var real = _player.ReadVisualizerSamples(_samples);
+        _analyzer.Update(real > 0 ? _samples : ReadOnlySpan<float>.Empty, elapsedSeconds);
+        // The scope shows the newest stretch of the same samples.
+        var span = _samples.AsSpan(_samples.Length - ScopePoints * 2);
+        for (var i = 0; i < ScopePoints; i++) _wave[i] = real > 0 ? span[i * 2] : _wave[i] * 0.8f;
+    }
+
+    private void SetPosition(double seconds)
+    {
+        _updatingPosition = true;
+        PositionSeconds = Math.Min(seconds, DurationSeconds);
+        _updatingPosition = false;
+    }
+
+    public void Dispose()
+    {
+        _saveTimer.Stop();
+        SaveSettings();
+        _player.Dispose();
+    }
+}

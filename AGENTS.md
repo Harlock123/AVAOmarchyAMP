@@ -1,0 +1,94 @@
+# AGENTS.md
+
+Notes for anyone, human or AI agent, changing this code. `README.md` covers features and keys.
+
+## What this is
+
+A Winamp-style desktop music player inspired by cliamp (Go, terminal), in C# on .NET 10 and
+Avalonia 12, for Windows, macOS and Linux on x64 and ARM64. It ships as one self-contained
+executable per platform.
+
+## Commands
+
+```bash
+dotnet build AVAOmarchyAMP.slnx -warnaserror
+dotnet test AVAOmarchyAMP.slnx                       # headless; no audio device needed
+dotnet run --project src/OmarchyAmp.Avalonia -- <files or folders>
+ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run silently (OpenAL's null backend)
+```
+
+## Layout
+
+- `src/OmarchyAmp.Core`: no UI, no audio device. `Playlist` (shuffle and repeat), `Fft`,
+  `SpectrumAnalyzer` (log bands, bar and peak motion), `Equalizer` (10 peaking biquads,
+  preamp, soft clip, and the response maths for the curve), `EqualizerPreset`, `TimeStretcher` (WSOLA speed change with pitch kept), `AppSettings` (JSON),
+  `RadioStation` (cliamp's stations and the Omarchy anthem), `RadioDirectory` (cliamp's live list,
+  each station's `/tracks` song list as `StationTrack`s, and Radio Browser search), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
+  `colors.toml`), `TimeText`.
+- `src/OmarchyAmp.Audio`: `IPlayer` and `OpenAlPlayer` (OpenAL Soft streaming), `NullPlayer` (no
+  device), and the decoders behind `IAudioDecoder`: WAV, MP3 (NLayer), Vorbis (NVorbis), and
+  everything else through `FfmpegDecoder`. Streams go through `HttpSource`, which resolves M3U/PLS,
+  then `IcyStream` (strips ICY metadata) and `Mp3StreamDecoder` (its own MP3 frame parser feeding
+  NLayer's `MpegFrameDecoder`, since `MpegFile` needs to seek), or ffmpeg for other codecs. A file on
+  a server (Content-Length, `Accept-Ranges: bytes`, no ICY) instead goes through `HttpRangeStream`
+  (256 KB range requests, up to 16 MB cached) into the normal seekable file decoders. Everything
+  from the network is wrapped in `BufferedDecoder`, whose `IsLive` says station (no seek, 1×) or
+  file (seeks via its worker thread). `SampleTap` keeps recent audio with frame numbers for
+  the visualizer.
+- `src/OmarchyAmp.Avalonia`: the app (assembly `AVAOmarchyAMP`). `MainViewModel`
+  (CommunityToolkit.Mvvm), `MainWindow` (keys, drag and drop, pickers, the 60 fps frame timer),
+  `SpectrumView` (custom-drawn visualizer),
+  `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
+  `ThemeService` (the chosen theme to `Amp*` brushes: System = Omarchy's colors.toml, or
+  `BuiltInThemes` Dark/Light from the OS setting; else a `BuiltInThemes` palette, shared with AVAERD).
+- `tests/OmarchyAmp.Tests`: xunit v3. `ManualShots` draws the window headless (Skia) for the
+  guide's and README's pictures, only when `MANUAL_SHOTS` is set; it uses a stand-in `IPlayer`,
+  made-up WAVs, and saved cliamp data and Omarchy's stock Tokyo Night theme from `Fixtures/`.
+- `docs/manual`: the user guide. `build.sh` takes the pictures, then `build.js` (docx) writes the
+  Word file and LibreOffice the PDF. When a feature changes, update `build.js` and rebuild.
+
+## Rules that keep it working
+
+- **Audio threading.** `OpenAlPlayer` serialises every AL call under one lock. A background pump
+  thread refills buffers every 10 ms. `TrackEnded` fires on that thread, so the view model
+  marshals it to the UI thread.
+- **Visualizer sync.** The visualizer reads `SampleTap` at the *playing* frame (frames played plus
+  the source's `SampleOffset`), not at the newest decoded frame, which runs about 230 ms ahead.
+  Keep that relationship if you change buffer sizes.
+- **Streams never block the audio lock.** `BufferedDecoder` decodes on its own thread into up to
+  8 s of audio. Its `Read` returns 0 while (re)buffering, and only `EndOfStream` means it's over, so
+  `OpenAlPlayer.Fill` leaves a buffer free and retries instead of ending the track. The source
+  (re)starts only with a full queue (`StartIfReady`). A live stream (no Content-Length) that ends
+  sets `Error`, so the view model reconnects it (3 tries, backing off).
+- **Opening is async.** `MainViewModel.Open` opens the decoder on a worker thread (a station can
+  take seconds) and hands it to `IPlayer.Play(decoder, path)` on the UI thread. `_generation`
+  discards a connect that finished after the user picked something else. Keep that check.
+- **Signal chain** in `OpenAlPlayer.Fill`: decode, then fold to at most stereo, then
+  `TimeStretcher` (bypassed at 1×), then `Equalizer.Process`, then mono fold, then `SampleTap` (so
+  the visualizer shows what's heard), then 16-bit into OpenAL. Volume is the source's gain, after
+  all of that. At a speed other than 1×, Fill reads speed × a chunk so buffers (and latency) stay
+  about the same length.
+- **Two clocks.** With speed ≠ 1, source frames (the track's time) and output frames (what's
+  heard) differ. Each queued buffer's `BufferSpan` records both. `PlayingFrame` (position) maps the
+  source's `SampleOffset` back to source time, and `PlayingOutFrame` (visualizer) uses output time.
+  `SampleTap` counts output frames. Live streams are forced to 1×.
+- **Equalizer threading.** The UI calls `Equalizer.Set` with an immutable `EqualizerSettings`. The
+  audio thread notices the new reference at its next block and rebuilds its coefficients. Never
+  mutate a settings object after passing it in. `Configure` runs per track and `Reset` runs on seek.
+- **Short windows scroll.** Hyprland tiles windows small. `MainWindow.FitLayout` keeps the layout
+  grid at least tall enough for the player, the EQ, the playlist (160 px) or radio tab (300 px) and
+  the bottom bar, and lets
+  the `ScrollViewer` handle the rest.
+- **Settings** are saved one second after a change and again on `desktop.Exit` (not
+  `ShutdownRequested`, which closing the window doesn't raise).
+- **Single-key shortcuts are ignored while a text box has focus**, so typing a station name
+  doesn't toggle shuffle. Ctrl shortcuts still work.
+- **Decoders yield float samples in whole frames.** The player folds more than two channels into
+  stereo. `ffmpeg` always yields 44.1 kHz stereo float. Seeking restarts it.
+- **NVorbis can't seek some files** ("GranulePos mismatch"). `VorbisDecoder.Seek` falls back to
+  reopening and decoding forward. Seek failures must never stop playback.
+- **Colours** come only from the `Amp*` dynamic resources (and `SystemAccentColor`), which
+  `ThemeService` rewrites when the theme changes. `ThemeChoiceTests` checks every built-in theme's contrast. Don't hard-code colours in XAML.
+- **Windows x64/x86 OpenAL.** `Directory.Build.targets` swaps in the MinGW OpenAL Soft builds from
+  `src/OmarchyAmp.Audio/native` so the Visual C++ runtime isn't needed. See its README.
+- Package versions are central (`Directory.Packages.props`).

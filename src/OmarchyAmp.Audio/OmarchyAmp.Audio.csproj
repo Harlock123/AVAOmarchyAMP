@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Playback. OpenAL Soft (via Silk.NET, with native libraries for Windows, Linux and macOS on x64
+    and ARM) does the output; NLayer and NVorbis decode MP3 and Ogg Vorbis in managed code, WAV is
+    read directly, and everything else (FLAC, M4A, Opus...) goes through an ffmpeg on the PATH.
+  -->
+  <PropertyGroup>
+    <RootNamespace>OmarchyAmp.Audio</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Silk.NET.OpenAL" />
+    <PackageReference Include="Silk.NET.OpenAL.Soft.Native" />
+    <PackageReference Include="NVorbis" />
+    <PackageReference Include="NLayer" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OmarchyAmp.Core\OmarchyAmp.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OmarchyAmp.Tests" />
+  </ItemGroup>
+</Project>

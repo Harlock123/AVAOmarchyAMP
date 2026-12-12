@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="using:OmarchyAmp.Avalonia.Views"
+        x:Class="OmarchyAmp.Avalonia.Views.ThemeDialog"
+        x:DataType="v:ThemeDialog"
+        Title="Theme"
+        Width="560" Height="520" MinWidth="380" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" CanMaximize="False"
+        Background="{DynamicResource AmpBackground}"
+        Foreground="{DynamicResource AmpForeground}">
+  <Grid RowDefinitions="Auto,*,Auto" Margin="14" RowSpacing="10">
+    <StackPanel Spacing="2">
+      <TextBlock Text="Choose a theme" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AmpBright}" />
+      <TextBlock Text="Click one to try it on; OK keeps it, Cancel puts back the one you had." FontSize="11"
+                 Foreground="{DynamicResource AmpDim}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <Border Grid.Row="1" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+      <ListBox x:Name="Choices" Classes="themes" ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}"
+               DoubleTapped="OnDoubleTapped" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="v:ThemeOption">
+            <Border Width="158" Padding="8" CornerRadius="5" Background="{Binding Window}" BorderBrush="{Binding Edge}" BorderThickness="1">
+              <StackPanel Spacing="5">
+                <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                <ItemsControl ItemsSource="{Binding Swatches}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3" /></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="IBrush">
+                      <Border Width="16" Height="12" CornerRadius="2" Background="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding Note}" FontSize="10" Foreground="{Binding Dim}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+      <TextBlock Text="{Binding Selected.Name, StringFormat=Trying: {0}}" VerticalAlignment="Center" FontSize="11"
+                 Foreground="{DynamicResource AmpDim}" TextTrimming="CharacterEllipsis" />
+      <Button Grid.Column="1" Classes="small" Content="OK" IsDefault="True" Click="OnOk" MinWidth="70" />
+      <Button Grid.Column="2" Classes="small" Content="Cancel" IsCancel="True" Click="OnCancel" MinWidth="70" />
+    </Grid>
+  </Grid>
+</Window>

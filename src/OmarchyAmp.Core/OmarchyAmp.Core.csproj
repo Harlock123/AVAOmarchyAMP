@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Playlist, spectrum analysis and theme reading: no audio device, no UI. -->
+  <PropertyGroup>
+    <RootNamespace>OmarchyAmp.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OmarchyAmp.Tests" />
+  </ItemGroup>
+</Project>

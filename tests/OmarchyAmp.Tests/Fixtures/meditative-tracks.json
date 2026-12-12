@@ -1,0 +1,201 @@
+{
+  "station": "meditative",
+  "name": "Meditative",
+  "count": 25,
+  "tracks": [
+    {
+      "id": "78ec85c765e10ea1",
+      "title": "Piranha",
+      "artist": "Jacob",
+      "filename": "Ecrivain - Meadow Thoughts.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/78ec85c765e10ea1",
+      "plays": 13680
+    },
+    {
+      "id": "52f3fcc73ebf024c",
+      "title": "Joth - Contemplation",
+      "filename": "Joth - Contemplation.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/52f3fcc73ebf024c",
+      "plays": 5787
+    },
+    {
+      "id": "f51632a3060cb3ea",
+      "title": "A Place I Call Home",
+      "artist": "Juhani Junkala",
+      "album": "JRPG Music Packs",
+      "filename": "Juhani Junkala - Calm1 - A Place I Call Home.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/f51632a3060cb3ea",
+      "plays": 7256
+    },
+    {
+      "id": "f8ddc558bad1a4b7",
+      "title": "Childhood Friends",
+      "artist": "Juhani Junkala",
+      "album": "JRPG Music Packs",
+      "filename": "Juhani Junkala - Calm2 - Childhood Friends.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/f8ddc558bad1a4b7",
+      "plays": 4863
+    },
+    {
+      "id": "4990fb57540f0f20",
+      "title": "Peaceful Days",
+      "artist": "Juhani Junkala",
+      "album": "JRPG Music Packs",
+      "filename": "Juhani Junkala - Calm3 - Peaceful Days.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/4990fb57540f0f20",
+      "plays": 3962
+    },
+    {
+      "id": "13ad911cc9962caf",
+      "title": "Sand Castles",
+      "artist": "Juhani Junkala",
+      "album": "JRPG Music Packs",
+      "filename": "Juhani Junkala - Calm4 - Sand Castles.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/13ad911cc9962caf",
+      "plays": 3479
+    },
+    {
+      "id": "ef8b61b1da07a56e",
+      "title": "Summer Memories",
+      "artist": "Juhani Junkala",
+      "album": "JRPG Music Packs",
+      "filename": "Juhani Junkala - Calm5 - Summer Memories.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/ef8b61b1da07a56e",
+      "plays": 3108
+    },
+    {
+      "id": "70a47e324d459c22",
+      "title": "Innocence",
+      "artist": "Juhani Junkala",
+      "album": "JRPG Music Packs",
+      "filename": "Juhani Junkala - Calm6 - Innocence.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/70a47e324d459c22",
+      "plays": 2890
+    },
+    {
+      "id": "992cef647750d7fe",
+      "title": "KiluaBoy - Quiet Piano",
+      "filename": "KiluaBoy - Quiet Piano.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/992cef647750d7fe",
+      "plays": 5064
+    },
+    {
+      "id": "ba0d0c139a5ca618",
+      "title": "KiluaBoy - Sleep Talking",
+      "filename": "KiluaBoy - Sleep Talking.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/ba0d0c139a5ca618",
+      "plays": 3247
+    },
+    {
+      "id": "988f64fa53c523b2",
+      "title": "KiluaBoy - Sunset Walk",
+      "filename": "KiluaBoy - Sunset Walk.wav",
+      "url": "https://radio.cliamp.stream/meditative/tracks/988f64fa53c523b2",
+      "plays": 3227
+    },
+    {
+      "id": "dfbe25d82cf823ef",
+      "title": "Yoiyami - First Light Particles",
+      "filename": "Yoiyami - First Light Particles.wav",
+      "url": "https://radio.cliamp.stream/meditative/tracks/dfbe25d82cf823ef",
+      "plays": 2961
+    },
+    {
+      "id": "4f032ccc99f59b02",
+      "title": "Yoiyami - The Budding of Consciousness",
+      "filename": "Yoiyami - The Budding of Consciousness.wav",
+      "url": "https://radio.cliamp.stream/meditative/tracks/4f032ccc99f59b02",
+      "plays": 2703
+    },
+    {
+      "id": "7e8c01908e13e777",
+      "title": "Yoiyami - Yoiyami Core Theme",
+      "filename": "Yoiyami - Yoiyami Core Theme.wav",
+      "url": "https://radio.cliamp.stream/meditative/tracks/7e8c01908e13e777",
+      "plays": 2475
+    },
+    {
+      "id": "9f97ed0f59342001",
+      "title": "Synthwave 4k",
+      "album": "Pixelsphere",
+      "filename": "cynicmusic - Calm Ambient 1.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/9f97ed0f59342001",
+      "plays": 2518
+    },
+    {
+      "id": "307814a91d55a00e",
+      "title": "Synthwave 15k",
+      "album": "Pixelsphere",
+      "filename": "cynicmusic - Calm Ambient 2.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/307814a91d55a00e",
+      "plays": 2339
+    },
+    {
+      "id": "87237a303033babe",
+      "title": "Lifewave 2k",
+      "album": "Pixelsphere",
+      "filename": "cynicmusic - Calm Ambient 3.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/87237a303033babe",
+      "plays": 2223
+    },
+    {
+      "id": "fd0562bd702c75e6",
+      "title": "Vaporware",
+      "album": "Pixelsphere",
+      "filename": "cynicmusic - Calm Piano 1.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/fd0562bd702c75e6",
+      "plays": 2221
+    },
+    {
+      "id": "b3160f410acf81c3",
+      "title": "Synthwave 421k",
+      "album": "Pixelsphere",
+      "filename": "cynicmusic - Calm Relax 1.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/b3160f410acf81c3",
+      "plays": 2107
+    },
+    {
+      "id": "f08e607e72b410b5",
+      "title": "cynicmusic - Hypnotic Chill",
+      "filename": "cynicmusic - Hypnotic Chill.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/f08e607e72b410b5",
+      "plays": 2041
+    },
+    {
+      "id": "e1780de8421890a0",
+      "title": "cynicmusic - November Snow",
+      "filename": "cynicmusic - November Snow.mp3",
+      "url": "https://radio.cliamp.stream/meditative/tracks/e1780de8421890a0",
+      "plays": 1891
+    },
+    {
+      "id": "9f750cb9736619a4",
+      "title": "isaiah658 - Ambient Relaxing Loop",
+      "filename": "isaiah658 - Ambient Relaxing Loop.wav",
+      "url": "https://radio.cliamp.stream/meditative/tracks/9f750cb9736619a4",
+      "plays": 1792
+    },
+    {
+      "id": "817360128a16ad88",
+      "title": "isaiah658 - Heavenly Loop",
+      "filename": "isaiah658 - Heavenly Loop.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/817360128a16ad88",
+      "plays": 4362
+    },
+    {
+      "id": "b6d84b176be5c86a",
+      "title": "isaiah658 - Underwater Ambient Pad",
+      "filename": "isaiah658 - Underwater Ambient Pad.wav",
+      "url": "https://radio.cliamp.stream/meditative/tracks/b6d84b176be5c86a",
+      "plays": 1779
+    },
+    {
+      "id": "ca2d3222343baa3a",
+      "title": "Galactic Temple",
+      "artist": "YD",
+      "filename": "yd - Galactic Temple.ogg",
+      "url": "https://radio.cliamp.stream/meditative/tracks/ca2d3222343baa3a",
+      "plays": 2254
+    }
+  ]
+}

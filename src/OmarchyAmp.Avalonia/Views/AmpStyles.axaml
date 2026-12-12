@@ -1,0 +1,151 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Flat, theme-coloured controls: everything takes its colours from the Amp* brushes. -->
+
+  <Style Selector="Button.transport">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="{DynamicResource AmpPanel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AmpMuted}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.transport /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpPanel}" />
+  </Style>
+  <Style Selector="Button.transport:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpSelection}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AmpAccent}" />
+  </Style>
+  <Style Selector="Button.transport PathIcon">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="Foreground" Value="{DynamicResource AmpBright}" />
+  </Style>
+  <Style Selector="Button.transport:pointerover PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource AmpAccent}" />
+  </Style>
+
+  <Style Selector="Button.small, ToggleButton.small">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Foreground" Value="{DynamicResource AmpForeground}" />
+    <Setter Property="Background" Value="{DynamicResource AmpPanel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AmpMuted}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Button.small /template/ ContentPresenter, ToggleButton.small /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpPanel}" />
+    <Setter Property="Foreground" Value="{DynamicResource AmpForeground}" />
+  </Style>
+  <Style Selector="Button.small:pointerover /template/ ContentPresenter, ToggleButton.small:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpSelection}" />
+    <Setter Property="Foreground" Value="{DynamicResource AmpBright}" />
+  </Style>
+  <Style Selector="ToggleButton.small:checked /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpSelection}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AmpAccent}" />
+    <Setter Property="Foreground" Value="{DynamicResource AmpAccent}" />
+  </Style>
+
+  <Style Selector="ListBox.playlist">
+    <Setter Property="Background" Value="{DynamicResource AmpDarkBackground}" />
+    <Setter Property="Foreground" Value="{DynamicResource AmpForeground}" />
+  </Style>
+  <Style Selector="ListBox.playlist ListBoxItem">
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="ListBox.playlist ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpSelection}" />
+  </Style>
+  <Style Selector="ListBox.playlist ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpPanel}" />
+  </Style>
+  <!-- The theme picker's cards: each draws itself in its theme; the chosen one is ringed in the accent. -->
+  <Style Selector="ListBox.themes">
+    <Setter Property="Background" Value="{DynamicResource AmpDarkBackground}" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem">
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="Margin" Value="2" />
+    <Setter Property="CornerRadius" Value="7" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpMuted}" />
+  </Style>
+  <Style Selector="ListBox.themes ListBoxItem:selected /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpAccent}" />
+  </Style>
+
+  <Style Selector="TextBlock.current">
+    <Setter Property="Foreground" Value="{DynamicResource AmpAccent}" />
+  </Style>
+
+  <!-- Equalizer sliders: vertical, ±12 dB in half-dB steps. -->
+  <Style Selector="StackPanel.eqband">
+    <Setter Property="Spacing" Value="2" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Slider.eq">
+    <Setter Property="Orientation" Value="Vertical" />
+    <Setter Property="Minimum" Value="-12" />
+    <Setter Property="Maximum" Value="12" />
+    <Setter Property="TickFrequency" Value="0.5" />
+    <Setter Property="IsSnapToTickEnabled" Value="True" />
+    <Setter Property="SmallChange" Value="0.5" />
+    <Setter Property="LargeChange" Value="3" />
+    <Setter Property="Height" Value="84" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.eqvalue, TextBlock.eqlabel">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBlock.eqvalue">
+    <Setter Property="Foreground" Value="{DynamicResource AmpAccent}" />
+  </Style>
+  <Style Selector="TextBlock.eqlabel">
+    <Setter Property="Foreground" Value="{DynamicResource AmpDim}" />
+  </Style>
+
+  <!-- Text boxes and the Playlist / Radio switch. -->
+  <Style Selector="TextBox.amp">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="Foreground" Value="{DynamicResource AmpBright}" />
+    <Setter Property="Background" Value="{DynamicResource AmpDarkBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AmpMuted}" />
+  </Style>
+  <Style Selector="TextBox.amp:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource AmpDarkBackground}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AmpAccent}" />
+  </Style>
+  <Style Selector="ToggleButton.tab">
+    <Setter Property="MinWidth" Value="72" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- The speed control: three buttons joined into one, the readout lit up when it isn't 1×. -->
+  <Style Selector="Button.seg">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.seg.left"><Setter Property="CornerRadius" Value="4,0,0,4" /></Style>
+  <Style Selector="Button.seg.mid"><Setter Property="CornerRadius" Value="0" /><Setter Property="BorderThickness" Value="0,1" /></Style>
+  <Style Selector="Button.seg.right"><Setter Property="CornerRadius" Value="0,4,4,0" /></Style>
+  <Style Selector="Button.seg.changed /template/ ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource AmpAccent}" />
+  </Style>
+</Styles>

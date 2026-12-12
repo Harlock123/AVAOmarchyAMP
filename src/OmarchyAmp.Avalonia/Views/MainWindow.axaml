@@ -1,0 +1,259 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:OmarchyAmp.Avalonia.ViewModels"
+        xmlns:c="using:OmarchyAmp.Avalonia.Controls"
+        x:Class="OmarchyAmp.Avalonia.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="AVAOmarchyAMP"
+        Width="560" Height="740" MinWidth="420" MinHeight="360"
+        Background="{DynamicResource AmpBackground}"
+        Foreground="{DynamicResource AmpForeground}"
+        DragDrop.AllowDrop="True">
+  <Window.Resources>
+    <StreamGeometry x:Key="IconPrev">M6,5 H8 V19 H6 Z M20,5 V19 L9,12 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconPlay">M7,4 V20 L20,12 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconPause">M6,5 H10 V19 H6 Z M14,5 H18 V19 H14 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconStop">M6,6 H18 V18 H6 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconNext">M16,5 H18 V19 H16 Z M4,5 V19 L15,12 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconOpen">M3,4 H10 L12,7 H21 V20 H3 Z</StreamGeometry>
+  </Window.Resources>
+
+  <!-- A short window (a tiled one, say) scrolls rather than squeezing the playlist to nothing:
+       MainWindow.axaml.cs keeps the grid at least tall enough for a usable playlist. -->
+  <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <Grid x:Name="LayoutRoot" Margin="10" RowDefinitions="Auto,Auto,*,Auto">
+    <!-- The player: clock, track, visualizer, seek bar and transport. -->
+    <Border x:Name="PlayerPanel" Grid.Row="0" Background="{DynamicResource AmpDarkBackground}"
+            BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" Padding="10">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding TimeDisplay}" FontFamily="{StaticResource MonoFont}" FontSize="34"
+                       FontWeight="Bold" Foreground="{DynamicResource AmpAccent}" Cursor="Hand"
+                       ToolTip.Tip="Click: elapsed / remaining" MinWidth="110"
+                       PointerPressed="OnTimePressed" />
+            <TextBlock Text="{Binding StateText}"
+                       FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AmpDim}" />
+          </StackPanel>
+          <Border Grid.Column="1" Background="{DynamicResource AmpBackground}" CornerRadius="3" Padding="4"
+                  Cursor="Hand" ToolTip.Tip="Click (or V): bars / scope / off" PointerPressed="OnVisualizerPressed">
+            <c:SpectrumView x:Name="Spectrum" Height="64" Mode="{Binding VisualizerMode}" />
+          </Border>
+        </Grid>
+
+        <TextBlock Text="{Binding TrackTitle}" FontSize="14" FontWeight="SemiBold"
+                   Foreground="{DynamicResource AmpBright}" TextTrimming="CharacterEllipsis" />
+        <TextBlock Text="{Binding TrackInfo}" FontSize="11" Foreground="{DynamicResource AmpDim}" />
+
+        <Slider Minimum="0" Maximum="{Binding DurationSeconds}" Value="{Binding PositionSeconds}" IsEnabled="{Binding IsSeekable}"
+                Margin="0,-6,0,-6" ToolTip.Tip="Seek (← / →)" />
+
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button Classes="transport" Command="{Binding PreviousCommand}" ToolTip.Tip="Previous (Z)"><PathIcon Data="{StaticResource IconPrev}" /></Button>
+            <Button Classes="transport" Command="{Binding PlayCommand}" ToolTip.Tip="Play (X)"><PathIcon Data="{StaticResource IconPlay}" /></Button>
+            <Button Classes="transport" Command="{Binding PauseCommand}" ToolTip.Tip="Pause (C, Space)"><PathIcon Data="{StaticResource IconPause}" /></Button>
+            <Button Classes="transport" Command="{Binding StopCommand}" ToolTip.Tip="Stop (Shift+V)"><PathIcon Data="{StaticResource IconStop}" /></Button>
+            <Button Classes="transport" Command="{Binding NextCommand}" ToolTip.Tip="Next (B)"><PathIcon Data="{StaticResource IconNext}" /></Button>
+          </StackPanel>
+          <Slider Grid.Column="1" Minimum="0" Maximum="1" Value="{Binding Volume}" VerticalAlignment="Center"
+                  ToolTip.Tip="Volume (↑ / ↓)" MinWidth="60" />
+          <Button Grid.Column="2" Classes="transport" Click="OnOpenFiles" ToolTip.Tip="Add files (Ctrl+O)"><PathIcon Data="{StaticResource IconOpen}" /></Button>
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ToggleButton Classes="small" IsChecked="{Binding Shuffle}" Content="Shuffle" ToolTip.Tip="S" />
+          <ToggleButton Classes="small" IsChecked="{Binding RepeatOn, Mode=OneWay}" Command="{Binding CycleRepeatCommand}"
+                        Content="{Binding RepeatText}" ToolTip.Tip="R" />
+          <ToggleButton Classes="small" IsChecked="{Binding EqualizerVisible}" Content="EQ" ToolTip.Tip="Equalizer (E)" />
+          <ToggleButton Classes="small" IsChecked="{Binding Mono}" Content="Mono" ToolTip.Tip="Mix left and right together (M)" />
+          <!-- Speed: − / readout / +. Click the readout for 1×; the wheel over it fine-tunes. -->
+          <StackPanel Orientation="Horizontal" Spacing="0" Margin="4,0,0,0" ToolTip.Tip="Speed, pitch kept ([ and ], \ for 1×; wheel: fine)">
+            <Button Classes="small seg left" Content="−" Command="{Binding SlowerCommand}" />
+            <Button Classes="small seg mid" Content="{Binding SpeedText}" Command="{Binding ResetSpeedCommand}"
+                    Classes.changed="{Binding SpeedChanged}" PointerWheelChanged="OnSpeedWheel" MinWidth="58" />
+            <Button Classes="small seg right" Content="+" Command="{Binding FasterCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The equalizer: on/off, preset, response curve, preamp and ten bands. -->
+    <Border x:Name="EqualizerPanel" Grid.Row="1" Margin="0,8,0,0" IsVisible="{Binding EqualizerVisible}"
+            Background="{DynamicResource AmpDarkBackground}" BorderBrush="{DynamicResource AmpMuted}"
+            BorderThickness="1" CornerRadius="6" Padding="10,8">
+      <StackPanel Spacing="6" DataContext="{Binding Equalizer}" x:DataType="vm:EqualizerViewModel">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
+          <ToggleButton Classes="small" IsChecked="{Binding Enabled}" Content="ON" ToolTip.Tip="Equalizer on / off" />
+          <ComboBox Grid.Column="1" ItemsSource="{Binding PresetNames}" SelectedItem="{Binding SelectedPreset}"
+                    MinWidth="150" FontSize="11" MinHeight="24" Padding="8,2" ToolTip.Tip="Preset (Shift+E: next)" />
+          <TextBlock Grid.Column="2" Text="EQUALIZER" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                     Foreground="{DynamicResource AmpDim}" VerticalAlignment="Center" HorizontalAlignment="Center" />
+          <Button Grid.Column="3" Classes="small" Content="Reset" Command="{Binding ResetCommand}" />
+        </Grid>
+
+        <Border Background="{DynamicResource AmpBackground}" CornerRadius="3" Height="36" Padding="2">
+          <c:EqCurveView Settings="{Binding Settings}" Stroke="{DynamicResource AmpAccent}" GridBrush="{DynamicResource AmpSelection}" />
+        </Border>
+
+        <Grid ColumnDefinitions="Auto,12,*">
+          <StackPanel Classes="eqband">
+            <TextBlock Classes="eqvalue" Text="{Binding PreampText}" />
+            <Slider Classes="eq" Value="{Binding PreampDb}" DoubleTapped="OnPreampReset" ToolTip.Tip="Preamp (double-click: 0 dB)" />
+            <TextBlock Classes="eqlabel" Text="PRE" />
+          </StackPanel>
+          <Border Grid.Column="1" Width="1" Background="{DynamicResource AmpMuted}" Margin="5,4" />
+          <ItemsControl Grid.Column="2" ItemsSource="{Binding Bands}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:EqBandViewModel">
+                <StackPanel Classes="eqband">
+                  <TextBlock Classes="eqvalue" Text="{Binding GainText}" />
+                  <Slider Classes="eq" Value="{Binding GainDb}" DoubleTapped="OnBandReset" ToolTip.Tip="Double-click: 0 dB" />
+                  <TextBlock Classes="eqlabel" Text="{Binding Label}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+      </StackPanel>
+    </Border>
+
+    <!-- Status line and playlist buttons. -->
+    <Grid x:Name="BottomBar" Grid.Row="3" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="0,8,0,0">
+      <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource AmpDim}"
+                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                  IsVisible="{Binding SelectedTab, Converter={x:Static vm:Converters.IsZero}}">
+        <Button Classes="small" Content="+ Files" Click="OnOpenFiles" />
+        <Button Classes="small" Content="+ Folder" Click="OnOpenFolder" />
+        <Button Classes="small" Content="Clear" Command="{Binding ClearPlaylistCommand}" />
+      </StackPanel>
+      <Button x:Name="ThemeButton" Grid.Column="2" Classes="small" Content="{Binding ThemeChoice, StringFormat=Theme: {0}}"
+              Click="OnChooseTheme"
+              ToolTip.Tip="Choose the colours: System follows Omarchy's theme, or your computer's light or dark setting (T: next theme)" />
+    </Grid>
+
+    <!-- The playlist and the radio share this space; the two buttons switch between them. -->
+    <Grid Grid.Row="2" Margin="0,8,0,0" RowDefinitions="Auto,*">
+      <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,6">
+        <ToggleButton Classes="small tab" Content="Playlist" Click="OnPlaylistTab"
+                      IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsZero}, Mode=OneWay}" />
+        <ToggleButton Classes="small tab" Content="Radio" Click="OnRadioTab" ToolTip.Tip="Internet radio and streams (Ctrl+L: open a URL)"
+                      IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsOne}, Mode=OneWay}" />
+      </StackPanel>
+
+      <Border Grid.Row="1" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
+              IsVisible="{Binding SelectedTab, Converter={x:Static vm:Converters.IsZero}}">
+        <ListBox x:Name="PlaylistBox" Classes="playlist" ItemsSource="{Binding Tracks}"
+                 SelectedIndex="{Binding SelectedIndex}" DoubleTapped="OnPlaylistDoubleTapped">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:TrackItem">
+              <Grid ColumnDefinitions="36,*,Auto">
+                <TextBlock Text="{Binding Number, StringFormat={}{0}.}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                           Foreground="{DynamicResource AmpDim}" Classes.current="{Binding IsCurrent}" />
+                <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
+                           Classes.current="{Binding IsCurrent}" />
+                <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                           Foreground="{DynamicResource AmpDim}" Margin="8,0,0,0" Classes.current="{Binding IsCurrent}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <!-- Radio: filter / search, the station list, and a box for any stream URL. -->
+      <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6" DataContext="{Binding Radio}" x:DataType="vm:RadioViewModel"
+            IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectedTab, Converter={x:Static vm:Converters.IsOne}}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+          <Button Classes="small" Content="← Stations" Command="{Binding BackToStationsCommand}" IsVisible="{Binding ShowingTracks}"
+                  ToolTip.Tip="Back to the station list (Backspace)" />
+          <TextBox x:Name="StationFilter" Grid.Column="1" Classes="amp" Text="{Binding Filter}" KeyDown="OnStationFilterKeyDown"
+                   PlaceholderText="{Binding ShowingTracks, Converter={x:Static vm:Converters.FilterHint}}" />
+          <Button Grid.Column="2" Classes="small" Content="Search online" Command="{Binding SearchOnlineCommand}" IsVisible="{Binding ShowingStations}"
+                  ToolTip.Tip="Search radio-browser.info (Enter)" />
+          <TextBlock Grid.Column="2" Text="{Binding TracksHeader}" IsVisible="{Binding ShowingTracks}" VerticalAlignment="Center"
+                     FontSize="11" Foreground="{DynamicResource AmpAccent}" />
+        </Grid>
+
+        <Border Grid.Row="1" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
+                IsVisible="{Binding ShowingStations}">
+          <ListBox Classes="playlist" ItemsSource="{Binding Stations}" SelectedItem="{Binding Selected}"
+                   DoubleTapped="OnStationDoubleTapped" KeyDown="OnStationListKeyDown">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:StationItem">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                               Classes.current="{Binding IsCurrent}" />
+                    <TextBlock Text="{Binding Details}" FontSize="10" Foreground="{DynamicResource AmpDim}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Button Grid.Column="1" Classes="small" Content="Tracks ›" IsVisible="{Binding HasTracks}" VerticalAlignment="Center"
+                          Command="{Binding $parent[ListBox].((vm:RadioViewModel)DataContext).OpenTracksCommand}" CommandParameter="{Binding}"
+                          ToolTip.Tip="List this station's songs and pick one (→)" />
+                  <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="3" Padding="5,1"
+                          BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1">
+                    <TextBlock Text="{Binding SourceLabel}" FontFamily="{StaticResource MonoFont}" FontSize="9"
+                               Foreground="{DynamicResource AmpDim}" />
+                  </Border>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+
+        <!-- A station's songs: double-click one to play it (the rest follow). -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
+                IsVisible="{Binding ShowingTracks}">
+          <Panel>
+            <ListBox Classes="playlist" ItemsSource="{Binding Tracks}" SelectedItem="{Binding SelectedTrack}"
+                     DoubleTapped="OnStationTrackDoubleTapped" KeyDown="OnStationTrackKeyDown">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:StationTrackItem">
+                  <Grid ColumnDefinitions="36,*">
+                    <TextBlock Text="{Binding Number, StringFormat={}{0}.}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                               Foreground="{DynamicResource AmpDim}" Classes.current="{Binding IsCurrent}" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" Classes.current="{Binding IsCurrent}" />
+                      <TextBlock Text="{Binding Details}" FontSize="10" Foreground="{DynamicResource AmpDim}" TextTrimming="CharacterEllipsis"
+                                 IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="Loading…" IsVisible="{Binding IsLoadingTracks}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AmpDim}" />
+          </Panel>
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="130,*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding ShowingStations}">
+          <TextBox Classes="amp" Text="{Binding NewName}" PlaceholderText="Name (optional)" />
+          <TextBox x:Name="UrlBox" Grid.Column="1" Classes="amp" Text="{Binding NewUrl}" PlaceholderText="https://… stream, .m3u or .pls"
+                   KeyDown="OnUrlKeyDown" />
+          <Button Grid.Column="2" Classes="small" Content="Play" Command="{Binding PlayUrlCommand}" ToolTip.Tip="Play this URL (Enter)" />
+          <Button Grid.Column="3" Classes="small" Content="Save" Command="{Binding SaveCommand}"
+                  ToolTip.Tip="Keep this URL (or the selected search result) in your stations" />
+        </Grid>
+
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="6" IsVisible="{Binding ShowingStations}">
+          <Button Classes="small" Content="+ Playlist" Command="{Binding AddSelectedToPlaylistCommand}" ToolTip.Tip="Add the selected station to the playlist" />
+          <Button Grid.Column="1" Classes="small" Content="Remove" Command="{Binding RemoveSelectedCommand}" ToolTip.Tip="Remove one of your stations (Delete)" />
+          <TextBlock Grid.Column="2" Text="{Binding Message}" FontSize="11" Foreground="{DynamicResource AmpDim}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <Grid Grid.Row="2" Grid.RowSpan="2" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6" IsVisible="{Binding ShowingTracks}" VerticalAlignment="Top">
+          <Button Classes="small" Content="Play" Command="{Binding PlaySelectedTrackCommand}" ToolTip.Tip="Play the selected track (Enter)" />
+          <Button Grid.Column="1" Classes="small" Content="+ Playlist" Command="{Binding AddSelectedTrackToPlaylistCommand}" ToolTip.Tip="Add the selected track to the playlist" />
+          <Button Grid.Column="2" Classes="small" Content="Add all" Command="{Binding AddAllTracksToPlaylistCommand}" ToolTip.Tip="Add every listed track to the playlist" />
+          <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="11" Foreground="{DynamicResource AmpDim}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </Grid>
+      </Grid>
+    </Grid>
+  </Grid>
+  </ScrollViewer>
+</Window>

@@ -1,0 +1,23 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OmarchyAmp.Avalonia.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- The first monospace font the system has: Omarchy ships JetBrains Mono. -->
+    <FontFamily x:Key="MonoFont">JetBrainsMono Nerd Font, JetBrains Mono, Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
+    <!-- Placeholders; ThemeService replaces them with the Omarchy theme's colours at start-up. -->
+    <SolidColorBrush x:Key="AmpBackground" Color="#1a1b26" />
+    <SolidColorBrush x:Key="AmpDarkBackground" Color="#13141c" />
+    <SolidColorBrush x:Key="AmpPanel" Color="#24283b" />
+    <SolidColorBrush x:Key="AmpForeground" Color="#a9b1d6" />
+    <SolidColorBrush x:Key="AmpDim" Color="#565f89" />
+    <SolidColorBrush x:Key="AmpBright" Color="#c0caf5" />
+    <SolidColorBrush x:Key="AmpAccent" Color="#7aa2f7" />
+    <SolidColorBrush x:Key="AmpSelection" Color="#292e42" />
+    <SolidColorBrush x:Key="AmpMuted" Color="#414868" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://AVAOmarchyAMP/Views/AmpStyles.axaml" />
+  </Application.Styles>
+</Application>
