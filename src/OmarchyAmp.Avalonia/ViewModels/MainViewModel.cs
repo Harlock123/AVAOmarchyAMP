@@ -29,8 +29,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // What's playing: a playlist track, or a station straight from the Radio tab.
     private RadioStation? _station;
-    // ...or a song from a station's track list; the list's next songs follow it.
-    private (RadioStation Station, IReadOnlyList<StationTrack> Tracks, int Index)? _stationTracks;
+    // ...or a song from a list (a station's tracks, an album or playlist on a server); the list's next songs follow it.
+    private (string Source, IReadOnlyList<StationTrack> Tracks, int Index)? _stationTracks;
+    private string? _formatHint;
     private string? _location;
     private string _nowPlayingName = "";
     private int _generation;   // bumped by every start/stop, so a slow connect can't override a newer choice
@@ -40,7 +41,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <param name="settingsPath">Where settings are saved; null for the default location.</param>
     /// <param name="directory">Where stations and their tracks come from; null for the internet (cliamp and Radio Browser).</param>
-    public MainViewModel(IPlayer player, AppSettings? settings = null, string? settingsPath = null, RadioDirectory? directory = null)
+    /// <param name="libraryHttp">How music servers are reached; null for the app's own client.</param>
+    public MainViewModel(IPlayer player, AppSettings? settings = null, string? settingsPath = null, RadioDirectory? directory = null, HttpClient? libraryHttp = null)
     {
         _player = player;
         _settingsPath = settingsPath;
@@ -48,7 +50,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Volume = Math.Clamp(settings.Volume, 0, 1);
         VisualizerMode = Enum.TryParse<VisualizerMode>(settings.Visualizer, out var mode) ? mode : VisualizerMode.Bars;
         EqualizerVisible = settings.EqualizerVisible;
-        SelectedTab = settings.Tab is 0 or 1 ? settings.Tab : 0;
+        SelectedTab = settings.Tab is >= 0 and <= 2 ? settings.Tab : 0;
         Mono = settings.Mono;
         ThemeChoice = BuiltInThemes.Normalise(settings.Theme);
         Speed = double.IsFinite(settings.Speed) ? Math.Clamp(settings.Speed, TimeStretcher.MinSpeed, TimeStretcher.MaxSpeed) : 1;
@@ -64,6 +66,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Radio = new RadioViewModel(directory ?? new RadioDirectory(HttpSource.Client), settings.MyStations, PlayStation, AddStationToPlaylist,
             PlayStationTrack, AddStationTracksToPlaylist);
         Radio.MyStationsChanged += ScheduleSave;
+        Library = new LibraryViewModel(libraryHttp ?? HttpSource.Client, settings.MediaServers, settings.LibraryServer, PlayFromList, AddListTracksToPlaylist);
+        Library.ServersChanged += ScheduleSave;
         _player.TrackEnded += () => Dispatcher.UIThread.Post(OnTrackEnded);
         _player.StreamTitleChanged += _ => Dispatcher.UIThread.Post(ShowNowPlaying);
         _playlist.Changed += RebuildItems;
@@ -73,6 +77,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<TrackItem> Tracks { get; } = [];
     public EqualizerViewModel Equalizer { get; }
     public RadioViewModel Radio { get; }
+    public LibraryViewModel Library { get; }
 
     /// <summary>Starts loading cliamp's live station list (the built-in copy shows until it arrives).</summary>
     public Task LoadStationsAsync() => Radio.RefreshCliampAsync();
@@ -86,7 +91,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial bool IsPlaying { get; set; }
     [ObservableProperty] public partial string StateText { get; set; } = "■ IDLE";
     [ObservableProperty] public partial bool IsSeekable { get; set; } = true;
-    /// <summary>0: the playlist, 1: the radio.</summary>
+    /// <summary>0: the playlist, 1: the radio, 2: the library.</summary>
     [ObservableProperty] public partial int SelectedTab { get; set; }
     [ObservableProperty] public partial bool ShowRemaining { get; set; }
     [ObservableProperty] public partial double DurationSeconds { get; set; } = 1;
@@ -177,6 +182,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Speed = Speed,
         Equalizer = Equalizer.Settings,
         MyStations = Radio.MyStations,
+        MediaServers = Library.SavedServers,
+        LibraryServer = Library.Server?.Name,
     }.Save(_settingsPath);
 
     public bool Shuffle
@@ -273,7 +280,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void Play()
     {
         if (_player.State == PlaybackState.Paused) { _player.Resume(); IsPlaying = true; return; }
-        if (_stationTracks is { } list && (SelectedIndex < 0 || SelectedIndex == _playlist.CurrentIndex)) { PlayStationTrack(list.Station, list.Tracks, list.Index); return; }
+        if (_stationTracks is { } list && (SelectedIndex < 0 || SelectedIndex == _playlist.CurrentIndex)) { PlayFromList(list.Source, list.Tracks, list.Index); return; }
         if (_station is not null && (SelectedIndex < 0 || SelectedIndex == _playlist.CurrentIndex)) { PlayStation(_station); return; }
         var track = SelectedIndex >= 0 && SelectedIndex != _playlist.CurrentIndex ? _playlist.Select(SelectedIndex) : _playlist.Current ?? _playlist.Next();
         if (track is not null) Start(track);
@@ -281,7 +288,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void StartFromStopped()
     {
-        if (_stationTracks is { } list) { PlayStationTrack(list.Station, list.Tracks, list.Index); return; }
+        if (_stationTracks is { } list) { PlayFromList(list.Source, list.Tracks, list.Index); return; }
         if (_station is not null) { PlayStation(_station); return; }
         var track = _playlist.Current ?? (SelectedIndex >= 0 ? _playlist.Select(SelectedIndex) : _playlist.Next());
         if (track is not null) Start(track);
@@ -335,14 +342,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>Plays one song from a station's list; the songs after it follow, as on an album.</summary>
-    public void PlayStationTrack(RadioStation station, IReadOnlyList<StationTrack> tracks, int index)
+    public void PlayStationTrack(RadioStation station, IReadOnlyList<StationTrack> tracks, int index) => PlayFromList(station.Name, tracks, index);
+
+    /// <summary>Plays one song from a list (a station's, or an album or playlist on a server); the songs after it follow.</summary>
+    public void PlayFromList(string source, IReadOnlyList<StationTrack> tracks, int index)
     {
         if (index < 0 || index >= tracks.Count) return;
         _station = null;
-        _stationTracks = (station, tracks, index);
+        _stationTracks = (source, tracks, index);
         _reconnects = 0;
-        Open(tracks[index].Url, tracks[index].DisplayName);
-        Radio.PlayingUrl = tracks[index].Url;
+        Open(tracks[index].Url, tracks[index].DisplayName, tracks[index].Format);
     }
 
     /// <summary>Moves through the station's list, following Shuffle and Repeat like the playlist.</summary>
@@ -362,13 +371,24 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 next = (next + count) % count;
             }
         }
-        PlayStationTrack(list.Station, list.Tracks, next);
+        PlayFromList(list.Source, list.Tracks, next);
     }
 
-    public void AddStationTracksToPlaylist(RadioStation station, IEnumerable<StationTrack> tracks)
+    public void AddStationTracksToPlaylist(RadioStation station, IEnumerable<StationTrack> tracks) => AddListTracksToPlaylist(station.Name, tracks);
+
+    /// <summary>Adds tracks from a list to the playlist, with their titles and (when known) lengths.</summary>
+    public void AddListTracksToPlaylist(string source, IEnumerable<StationTrack> tracks)
     {
-        var added = _playlist.AddEntries(tracks.Select(t => new PlaylistEntry(t.Url, t.DisplayName)));
-        Status = added == 1 ? $"Added 1 track from {station.Name} to the playlist." : $"Added {added} tracks from {station.Name} to the playlist.";
+        var list = tracks.ToList();
+        var first = _playlist.Tracks.Count;
+        var added = _playlist.AddEntries(list.Select(t => new PlaylistEntry(t.Url, t.DisplayName)));
+        // Every entry is a URL, so each one became one track, in order.
+        if (added == list.Count)
+        {
+            for (var i = 0; i < added; i++) _playlist.Tracks[first + i].Duration = list[i].Duration;
+            RebuildItems();
+        }
+        Status = added == 1 ? $"Added 1 track from {source} to the playlist." : $"Added {added} tracks from {source} to the playlist.";
     }
 
     public void AddStationToPlaylist(RadioStation station)
@@ -417,11 +437,12 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// Opens a file or stream off the UI thread (a station can take seconds to answer), then plays
     /// it, unless something else was chosen meanwhile.
     /// </summary>
-    private async void Open(string location, string name)
+    private async void Open(string location, string name, string? format = null)
     {
         var generation = ++_generation;
         var isUrl = PlaylistFiles.IsUrl(location);
         _location = location;
+        _formatHint = format;
         _nowPlayingName = name;
         _player.Stop(); // silence the old track while the new one connects
         _connecting = true;
@@ -429,6 +450,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         TrackInfo = isUrl ? "Connecting\u2026" : TrackInfo;
         Status = isUrl ? $"Connecting to {name}\u2026" : "";
         Radio.PlayingUrl = _station?.Url ?? (_stationTracks is { } st ? st.Tracks[st.Index].Url : null);
+        Library.PlayingUrl = _stationTracks is { } lt ? lt.Tracks[lt.Index].Url : _playlist.Current?.Path;
 
         IAudioDecoder decoder;
         try
@@ -463,11 +485,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Started();
     }
 
-    /// <summary>"MP3", "FLAC"... from the extension; "WEB" for a server file whose address doesn't say.</summary>
-    private static string FormatLabel(string location)
+    /// <summary>"MP3", "FLAC"... from the list, else the extension; "WEB" for a server file whose address doesn't say.</summary>
+    private static string FormatLabel(string location, string? hint = null)
     {
+        if (hint is { Length: > 0 and <= 5 }) return hint.ToUpperInvariant();
         var path = PlaylistFiles.IsUrl(location) && Uri.TryCreate(location, UriKind.Absolute, out var uri) ? uri.AbsolutePath : location;
         var ext = Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
+        if (ext == "VIEW") ext = ""; // a Subsonic call (stream.view), not a file name
         return ext.Length is > 0 and <= 4 ? ext : PlaylistFiles.IsUrl(location) ? "WEB" : "AUDIO";
     }
 
@@ -511,7 +535,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
         TrackInfo = _player.IsLive
             ? string.Join(" \u00b7 ", new[] { "STREAM", _player.BitRateKbps is { } br ? $"{br} kbps" : null, rate, channels, SpeedChanged ? "1\u00d7 (live)" : null }.OfType<string>())
-            : $"{FormatLabel(_location ?? "")} \u00b7 {rate} \u00b7 {channels}";
+            : $"{FormatLabel(_location ?? "", _formatHint)} \u00b7 {rate} \u00b7 {channels}";
         Status = "";
         IsPlaying = true;
         ShowNowPlaying();
@@ -529,7 +553,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     private string Numbered(string name) =>
-        _stationTracks is { } list ? $"{list.Station.Name}: {name}"
+        _stationTracks is { } list ? $"{list.Source}: {name}"
         : _station is null && _playlist.CurrentIndex >= 0 ? $"{_playlist.CurrentIndex + 1}. {name}"
         : name;
 

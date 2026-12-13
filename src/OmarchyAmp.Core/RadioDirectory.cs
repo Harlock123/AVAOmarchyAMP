@@ -156,9 +156,15 @@ public sealed class RadioDirectory(HttpClient http)
     }
 }
 
-/// <summary>One song in a station's list: playable on its own, as a file.</summary>
+/// <summary>One song in a station's list or a music server's library: playable on its own, as a file.</summary>
 public sealed record StationTrack(string Title, string? Artist, string? Album, string Url, long Plays)
 {
+    /// <summary>The length, when the list says (music servers do).</summary>
+    public TimeSpan? Duration { get; init; }
+
+    /// <summary>"flac", "mp3"... when the list says and the address doesn't.</summary>
+    public string? Format { get; init; }
+
     /// <summary>"Artist - Title", unless the title already says who it's by.</summary>
     public string DisplayName => Artist is { } a && !Title.Contains(a, StringComparison.OrdinalIgnoreCase) ? $"{a} - {Title}" : Title;
 }

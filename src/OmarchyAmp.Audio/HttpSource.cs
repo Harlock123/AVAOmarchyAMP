@@ -27,7 +27,7 @@ public static class HttpSource
             MaxAutomaticRedirections = 10,
         };
         var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("AVAOmarchyAMP", "0.1"));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(MusicLibrary.ClientName, MusicLibrary.ClientVersion));
         return client;
     }
 

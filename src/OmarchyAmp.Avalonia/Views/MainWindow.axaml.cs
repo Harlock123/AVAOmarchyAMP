@@ -35,7 +35,9 @@ public sealed partial class MainWindow : Window
         EqualizerPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) FitLayout(); };
         DataContextChanged += (_, _) =>
         {
-            if (Vm is { } vm) vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedTab)) FitLayout(); };
+            if (Vm is not { } vm) return;
+            vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedTab)) FitLayout(); };
+            vm.Library.AddServerRequested += OnAddServer;
         };
         // ~60 fps for the visualizer and clock.
         _frameTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => OnFrame());
@@ -57,7 +59,7 @@ public sealed partial class MainWindow : Window
         var needed = margin.Top + margin.Bottom
                      + PlayerPanel.Bounds.Height
                      + (EqualizerPanel.IsVisible ? EqualizerPanel.Bounds.Height + EqualizerPanel.Margin.Top : 0)
-                     + (Vm?.SelectedTab == 1 ? MinRadioHeight : MinPlaylistHeight) + 8
+                     + (Vm?.SelectedTab is 1 or 2 ? MinRadioHeight : MinPlaylistHeight) + 8
                      + BottomBar.Bounds.Height + BottomBar.Margin.Top;
         var target = Math.Max(Scroller.Bounds.Height, needed) - margin.Top - margin.Bottom;
         if (double.IsNaN(LayoutRoot.Height) || Math.Abs(LayoutRoot.Height - target) > 0.5) LayoutRoot.Height = target;
@@ -169,6 +171,34 @@ public sealed partial class MainWindow : Window
     private void OnPlaylistTab(object? sender, RoutedEventArgs e) => SelectTab(sender, 0);
 
     private void OnRadioTab(object? sender, RoutedEventArgs e) => SelectTab(sender, 1);
+
+    private void OnLibraryTab(object? sender, RoutedEventArgs e) => SelectTab(sender, 2);
+
+    /// <summary>The Library tab's "+ Server": sign in, then show the new server.</summary>
+    private async void OnAddServer()
+    {
+        if (Vm is not { } vm) return;
+        var server = await new ServerDialog(LibraryHttp ?? global::OmarchyAmp.Audio.HttpSource.Client).ShowDialog<MediaServer?>(this);
+        if (server is null) return;
+        vm.Library.AddSignedIn(server);
+        vm.Status = $"Signed in to {server.Name}.";
+    }
+
+    /// <summary>How the sign-in dialog reaches servers; null for the app's own client (tests set it).</summary>
+    public HttpClient? LibraryHttp { get; set; }
+
+    private void OnLibraryDoubleTapped(object? sender, TappedEventArgs e) => Vm?.Library.OpenSelectedCommand.Execute(null);
+
+    private void OnLibraryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var library = vm.Library;
+        if (e.Key == Key.Enter || (e.Key == Key.Right && library.Selected is { IsFolder: true })) library.OpenSelectedCommand.Execute(null);
+        else if (e.Key is Key.Back or Key.Left) library.BackCommand.Execute(null);
+        else if (e.Key == Key.F5) library.RefreshCommand.Execute(null);
+        else return;
+        e.Handled = true;
+    }
 
     private void SelectTab(object? sender, int tab)
     {

@@ -36,6 +36,12 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
   tracks follow, as on an album, honouring Shuffle and Repeat. You can also add one track or the
   whole list to your playlist. The station's "now
   playing" title shows next to its name. A dropped stream reconnects by itself, up to three times.
+- **Your music server**: the Library tab browses a **Navidrome** (or any Subsonic server: Gonic,
+  Airsonic, Ampache), **Jellyfin** (10.9+) or **Plex** server by Artists, Albums and Playlists.
+  Sign in once with **+ Server** (user and password, or Plex's X-Plex-Token); only a token is
+  saved, never the password. Double-click a track and the rest of the album or playlist follows,
+  or add a track, a whole album or everything listed to the playlist. Tracks stream as the
+  original files, so lengths, seeking and speed all work.
 - **Files on the web**: a track or file on a server (like cliamp's station tracks or the Omarchy
   anthem) plays as a file, with its length, a working seek bar and speed control. It's fetched in
   pieces as it plays, so it starts at once and never downloads more than it needs.
@@ -72,15 +78,21 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 | Ctrl+O | Add files |
 | Ctrl+L | Open a stream URL (Radio tab) |
 | Z / B on the radio | Previous / next station |
+| Enter or → / Backspace or ← in the library | Open an artist, album or playlist / up a level |
+| F5 in the library | Ask the server again |
 
 Click the clock to switch between elapsed and remaining time.
 
-Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme and your stations are remembered in
+Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations and your music servers are remembered in
 `~/.config/AVAOmarchyAMP/settings.json` (`%APPDATA%\AVAOmarchyAMP` on Windows).
 
 | The equalizer, on the Rock preset | cliamp's stations | A station's songs |
 |---|---|---|
 | ![The equalizer, on the Rock preset](docs/manual/images/equalizer.png) | ![The Radio tab with cliamp's stations](docs/manual/images/radio.png) | ![The Meditative station's songs](docs/manual/images/tracks.png) |
+
+| An album on a Navidrome server | Every album on the server | Signing in |
+|---|---|---|
+| ![An album on a Navidrome server](docs/manual/images/library.png) | ![The Albums list](docs/manual/images/library-albums.png) | ![Signing in to Navidrome](docs/manual/images/server-signin.png) |
 
 | The theme picker | Catppuccin Latte | Nord |
 |---|---|---|
@@ -109,7 +121,7 @@ every one of them.)
 
 ## Roadmap
 
-Following cliamp: Navidrome/Jellyfin/Plex, yt-dlp, a control CLI, and Lua plugins.
+Following cliamp: yt-dlp, a control CLI, and Lua plugins.
 
 ## Licence
 

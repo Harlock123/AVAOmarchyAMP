@@ -57,10 +57,15 @@ public sealed class ManualShots
         };
         theme.Start(BuiltInThemes.System);
         var player = new ShotPlayer(Album.ToDictionary(a => a.Name, a => a.Length));
-        var vm = new MainViewModel(player, new AppSettings { Volume = 0.72 }, Path.Combine(music, "settings.json"),
-            new RadioDirectory(new HttpClient(new Cliamp())));
+        var navidrome = new HttpClient(new FakeNavidrome());
+        var server = new MediaServer(MediaServerKind.Navidrome, "Home Navidrome", "http://music.local:4533")
+        {
+            User = FakeNavidrome.User, Salt = "c19b2d", Token = SubsonicLibrary.MakeToken(FakeNavidrome.Password, "c19b2d"),
+        };
+        var vm = new MainViewModel(player, new AppSettings { Volume = 0.72, MediaServers = [server] }, Path.Combine(music, "settings.json"),
+            new RadioDirectory(new HttpClient(new Cliamp())), navidrome);
         vm.ThemeChosen += theme.Use;
-        var w = new MainWindow { DataContext = vm, ThemeSource = theme, Width = 560, Height = 740 };
+        var w = new MainWindow { DataContext = vm, ThemeSource = theme, Width = 560, Height = 740, LibraryHttp = navidrome };
         w.Show();
         try
         {
@@ -118,6 +123,41 @@ public sealed class ManualShots
             Shot(w, dir, "tracks");
             vm.Radio.BackToStationsCommand.Execute(null);
             vm.Radio.PlayingUrl = null;
+
+            // The library: an album on a Navidrome server, its third song playing.
+            vm.SelectedTab = 2;
+            var lib = vm.Library;
+            Until(() => lib.Items.Count == 3);
+            Open(lib, "Artists");
+            Open(lib, "Harbour Lights");
+            Open(lib, "Neon Coast");
+            lib.Selected = lib.Items[2];
+            lib.PlayingUrl = lib.Items[2].Track!.Url;
+            Run(w, 0.5);
+            Shot(w, dir, "library");
+            lib.HomeCommand.Execute(null);
+            Open(lib, "Albums");
+            Run(w, 0.3);
+            Shot(w, dir, "library-albums");
+            lib.HomeCommand.Execute(null);
+            lib.PlayingUrl = null;
+
+            // Signing in to a server.
+            lib.AddServerCommand.Execute(null);
+            Settle();
+            var signIn = (ServerDialog)w.OwnedWindows.Last();
+            var form = (ServerSignIn)signIn.DataContext!;
+            form.Address = "http://music.local:4533";
+            form.User = "lee";
+            form.Secret = "sesame";
+            form.Name = "Home Navidrome";
+            Shot(signIn, dir, "server-signin");
+            form.Kind = MediaServerKind.Plex;
+            form.Address = "http://192.168.1.20:32400";
+            form.Name = "Living room Plex";
+            Shot(signIn, dir, "server-signin-plex");
+            signIn.Close();
+            Settle();
             vm.SelectedTab = 0;
 
             // The theme picker, and a few of the themes.
@@ -144,6 +184,12 @@ public sealed class ManualShots
     }
 
     // ---- Driving the window ------------------------------------------------------------------
+
+    private static void Open(LibraryViewModel lib, string name)
+    {
+        var open = lib.OpenSelectedCommand.ExecuteAsync(lib.Items.First(i => i.Name == name));
+        Until(() => open.IsCompleted && !lib.IsLoading);
+    }
 
     private static void Settle(int times = 30)
     {

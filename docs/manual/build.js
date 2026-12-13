@@ -139,6 +139,7 @@ Bullets([
   "**Speed and mono**: 0.25× to 2× with the pitch kept, and stereo folded to mono.",
   "**Internet radio**: cliamp's stations, the Omarchy anthem, tens of thousands of stations through Radio Browser, and your own; any stream or playlist address.",
   "**A station's songs**: cliamp's stations list what they play, and you can pick any song and play it, with the station's next songs following.",
+  "**Your own music server**: browse a Navidrome (or other Subsonic), Jellyfin or Plex server by artist, album and playlist, and play from it as if the files were on your computer.",
   "**Themes**: your Omarchy theme, or your computer's light or dark setting, or one of sixteen built-in themes.",
 ]);
 H2("Where it comes from");
@@ -159,7 +160,7 @@ TableOf(["System", "Build", "To run"], [
   ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Run `AVAOmarchyAMP`. The first time, macOS may ask you to allow it in System Settings › Privacy & Security."],
   ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`."],
 ], [2400, 2600, 4360]);
-P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 14 shows how to make the single-file builds.");
+P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 15 shows how to make the single-file builds.");
 H2("The window");
 P("The window opens with an empty playlist and a hint.");
 Img("start.png", "AVAOmarchyAMP when it starts: nothing to play yet.", 3.9);
@@ -167,7 +168,7 @@ P("It has four parts, top to bottom:");
 Bullets([
   "**The player**: the clock and state on the left, the visualizer on the right; the track's name and details; the seek bar; the transport buttons, volume and the **Open** button; and a row of switches: **Shuffle**, **Repeat**, **EQ**, **Mono** and the speed.",
   "**The equalizer**, when it is shown (chapter 6).",
-  "**The Playlist and Radio tabs**, which share the space below.",
+  "**The Playlist, Radio and Library tabs**, which share the space below.",
   "**The bottom bar**: what just happened on the left, and on the right the playlist's **+ Files**, **+ Folder** and **Clear** buttons and the **Theme** button.",
 ]);
 Note("Tiling desktops such as Omarchy's Hyprland can make the window short. Then the window scrolls, and the playlist or the radio keeps a usable height.");
@@ -293,6 +294,45 @@ TableOf(["The server sends", "It plays as"], [
   ["An HLS stream (`.m3u8`)", "Live, through ffmpeg."],
 ], [4200, 5160]);
 
+H1("Your music server");
+P("The **Library** tab plays the music on your own server: **Navidrome** (or any other Subsonic server, such as Gonic, Airsonic or Ampache), **Jellyfin** or **Plex**, the same three that cliamp supports. Sign in once and the app remembers the server.");
+Img("library.png", "An album on a Navidrome server, its third song playing; the rest of the album follows it.", 3.9);
+H2("Adding a server");
+P("Press **+ Server** (or **+ Add a server** while there is none) and fill in the form:");
+Img("server-signin.png", "Signing in to a Navidrome server.", 3.6);
+TableOf(["Field", "What to put"], [
+  ["**Kind**", "Navidrome, Jellyfin or Plex. Choose Navidrome for any Subsonic server."],
+  ["**Address**", "The address you open the server at in a browser, such as `http://music.local:4533` (Navidrome), `http://media.local:8096` (Jellyfin) or `http://plex.local:32400` (Plex). `http://` is added if you leave it out."],
+  ["**User** and **Password**", "Your account on the server (Navidrome and Jellyfin)."],
+  ["**Token**", "Plex only: your X-Plex-Token (see below)."],
+  ["**Name**", "How the server is listed. Leave it empty to use the address."],
+], [2600, 6760]);
+P("**Sign in** checks the details with the server and adds it, or says what went wrong: a wrong password, an address that doesn't answer, or a server of another kind. Signing in again with the same name replaces the old sign-in.");
+Note("No password is saved. Navidrome is given a token made from the password and a random salt, which is how Subsonic apps sign in; Jellyfin gives the app its own access token. Plex's token is saved as you paste it. All of them are kept in `settings.json` (chapter 14), so treat that file as private.");
+H3("Finding your Plex token");
+Img("server-signin-plex.png", "Signing in to Plex with a token instead of a password.", 3.6);
+Steps([
+  "Open Plex in a web browser and sign in.",
+  "Pick any track, open its **⋯** menu and choose **Get Info**, then **View XML**.",
+  "The page that opens has `X-Plex-Token=` at the end of its address. Copy what follows it and paste it into **Token**.",
+]);
+H2("Browsing");
+P("A server opens at its top level: **Artists**, **Albums** and **Playlists**. Double-click a row (or press Enter or →) to open it: an artist shows their albums, and an album or playlist its tracks, with their lengths and formats.");
+Img("library-albums.png", "Every album on the server, with its artist, year and number of tracks.", 3.9);
+Bullets([
+  "**← Back** (or Backspace or ←) goes up a level, to the row you opened, with your filter as you left it.",
+  "The line beside it says where you are, such as **Artists › Harbour Lights › Neon Coast**.",
+  "Type in **Filter this list** to narrow what's shown, by name, artist or album.",
+  "**Refresh** (or F5) asks the server again; the dropdown switches between servers, and **Remove** forgets one.",
+]);
+H2("Playing");
+Bullets([
+  "Double-click a track (or select it and press **Open / Play**) to play it. The tracks after it follow, as on an album; Next and Previous move through them, following Shuffle and Repeat.",
+  "**+ Playlist** adds the selected track to the playlist; with an album or playlist selected, it adds all of its tracks. **Add all** adds every track listed.",
+  "The title line shows the album or playlist before the track's name, and the track details show its format, such as FLAC or MP3.",
+]);
+P("Tracks play as the original files, not converted: the seek bar and the speed work, and they are fetched in pieces as they play (chapter 10). MP3, Ogg and WAV are played by the app itself; FLAC and other formats need ffmpeg, as files on your computer do.");
+
 H1("Themes");
 P("The **Theme** button at the bottom right opens a picker with every theme drawn in its own colours. Click one to try it on the whole app at once; **OK** (or a double-click) keeps it, and **Cancel** (or Escape) puts back the one you had. T steps to the next theme without the picker.");
 Img("theme-picker.png", "The theme picker: System first, then the dark themes and the light ones.", 3.9);
@@ -331,11 +371,15 @@ TableOf(["Key", "Action"], [
   ["Ctrl+L", "Type a stream address (the Radio tab)."],
   ["→ on a station", "Its songs."],
   ["Backspace or ← in a station's songs", "Back to the stations."],
+  ["Enter or → in the library", "Open the selected artist, album or playlist, or play the selected track."],
+  ["Backspace or ← in the library", "Up a level."],
+  ["F5 in the library", "Ask the server again."],
 ], [3400, 5960]);
 Note("Single keys do nothing while you type in a box (the filter or an address), so typing a station's name doesn't switch on Shuffle. Ctrl shortcuts still work.");
 H2("Mouse");
 TableOf(["Action", "Result"], [
   ["Double-click a track, station or song", "Play it."],
+  ["Double-click an artist, album or playlist", "Open it (the Library tab)."],
   ["Click the clock", "Time played or time left."],
   ["Click the visualizer", "Bars, scope, off."],
   ["Double-click an equalizer slider", "Put it back to 0."],
@@ -346,7 +390,7 @@ TableOf(["Action", "Result"], [
 
 H1("Settings and the command line");
 H2("What it remembers");
-P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme and your stations are saved a second after you change them, and when the app closes, in `settings.json`:");
+P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations and your music servers are saved a second after you change them, and when the app closes, in `settings.json`:");
 TableOf(["System", "Folder"], [
   ["Linux and macOS", "`~/.config/AVAOmarchyAMP`"],
   ["Windows", "`%APPDATA%\\AVAOmarchyAMP`"],
@@ -384,6 +428,10 @@ H3("Why can't I seek or change the speed on the radio?");
 P("A live station plays as it is sent: there is nothing ahead to skip to, and it can't be played faster than it arrives. A station's songs (chapter 9) can be sought and sped up, because they play as files.");
 H3("Why doesn't Tracks › show on every station?");
 P("Only cliamp's stations publish the songs they play. Radio Browser's stations and your own don't.");
+H3("My server won't sign in.");
+P("Check the address by opening it in a browser on the same computer: it should show the server's own sign-in page. Include the port (Navidrome's is usually 4533, Jellyfin's 8096, Plex's 32400) and `https://` if the server uses it. Jellyfin needs version 10.9 or later. For Plex, copy the token again: it changes when you sign out of Plex everywhere.");
+H3("A track from my server won't play.");
+P("FLAC, M4A, Opus and other formats need ffmpeg, as files on your computer do. MP3, Ogg and WAV always play.");
 H3("The theme doesn't follow my desktop.");
 P("Make sure the theme is **System** (the Theme button says which). On Linux outside Omarchy it reads the desktop's settings portal and then GNOME's setting; where neither says, it is dark. Choose Light or Dark yourself if yours says nothing.");
 H3("The window is too short.");
@@ -395,6 +443,7 @@ Bullets([
   "Inspired by cliamp, by Bjarne Øverli, and by Winamp.",
   "Built with .NET 10 and Avalonia, with CommunityToolkit.Mvvm; sound through OpenAL Soft (by Silk.NET); MP3 decoded by NLayer and Ogg Vorbis by NVorbis; other formats by FFmpeg when installed. `THIRD-PARTY-NOTICES.md` lists their licences.",
   "Radio stations from cliamp (radio.cliamp.stream) and Radio Browser (radio-browser.info). The song lists and station names in the pictures are cliamp's.",
+  "Navidrome, Jellyfin and Plex are their makers' products; the app talks to them through their published APIs (Subsonic's, Jellyfin's and Plex's). The server in the pictures is made up.",
   "Theme palettes are after Nord, Dracula, Solarized, Monokai, Gruvbox, One Dark, Tokyo Night and Catppuccin, whose authors publish them for anyone to use.",
 ]);
 // ───────────── the title page and contents ─────────────
@@ -403,7 +452,7 @@ const coverW = 250, coverH = Math.round(coverW * cover.readUInt32BE(20) / cover.
 const titlePage = [
   new Paragraph({ spacing: { before: 1200 }, children: [new TextRun({ text: "AVAOmarchyAMP", font: FONT, size: 72, bold: true, color: INK })] }),
   new Paragraph({ spacing: { after: 240 }, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 8 } }, children: [new TextRun({ text: "User Guide", font: FONT, size: 40, color: ACCENT })] }),
-  new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "A Winamp-style music player for Windows, macOS and Linux: your music, internet radio, a visualizer, an equalizer, and themes.", size: 26, color: MUTED, italics: true })] }),
+  new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "A Winamp-style music player for Windows, macOS and Linux: your music, your music server, internet radio, a visualizer, an equalizer, and themes.", size: 26, color: MUTED, italics: true })] }),
   new Paragraph({ spacing: { before: 360 }, alignment: AlignmentType.CENTER, children: [new ImageRun({ type: "png", data: cover, transformation: { width: coverW, height: coverH }, altText: { title: "AVAOmarchyAMP playing", description: "The player in Omarchy's Tokyo Night theme", name: "cover" } })] }),
   new Paragraph({ spacing: { before: 480 }, children: [new TextRun({ text: `Version ${version}`, size: 24, bold: true, color: INK })] }),
   new Paragraph({ children: [new TextRun({ text: today, size: 22, color: MUTED })] }),

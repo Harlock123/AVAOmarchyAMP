@@ -14,11 +14,15 @@ public sealed record AppSettings
     /// <summary>"System" (the Omarchy theme, or light/dark as the computer is set) or a built-in theme's name.</summary>
     public string Theme { get; init; } = BuiltInThemes.System;
     public bool EqualizerVisible { get; init; }
-    /// <summary>The tab open last time: 0 playlist, 1 radio.</summary>
+    /// <summary>The tab open last time: 0 playlist, 1 radio, 2 library.</summary>
     public int Tab { get; init; }
     public EqualizerSettings Equalizer { get; init; } = EqualizerSettings.Flat;
     /// <summary>Stations the user added or saved from a search.</summary>
     public IReadOnlyList<RadioStation> MyStations { get; init; } = [];
+    /// <summary>Signed-in Navidrome, Jellyfin and Plex servers (tokens, never passwords).</summary>
+    public IReadOnlyList<MediaServer> MediaServers { get; init; } = [];
+    /// <summary>The server the Library tab showed last.</summary>
+    public string? LibraryServer { get; init; }
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -39,6 +43,7 @@ public sealed record AppSettings
             {
                 Equalizer = (settings.Equalizer ?? EqualizerSettings.Flat).Clamped(),
                 MyStations = (settings.MyStations ?? []).Where(s => s is not null && PlaylistFiles.IsUrl(s.Url ?? "")).ToList(),
+                MediaServers = (settings.MediaServers ?? []).Where(s => s is not null && MediaServer.NormaliseUrl(s.Url) is not null).ToList(),
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)

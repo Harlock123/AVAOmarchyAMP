@@ -23,7 +23,10 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `SpectrumAnalyzer` (log bands, bar and peak motion), `Equalizer` (10 peaking biquads,
   preamp, soft clip, and the response maths for the curve), `EqualizerPreset`, `TimeStretcher` (WSOLA speed change with pitch kept), `AppSettings` (JSON),
   `RadioStation` (cliamp's stations and the Omarchy anthem), `RadioDirectory` (cliamp's live list,
-  each station's `/tracks` song list as `StationTrack`s, and Radio Browser search), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
+  each station's `/tracks` song list as `StationTrack`s, and Radio Browser search), the music servers
+  behind `IMusicLibrary` (`MediaServer` is the saved sign-in; `MusicLibrary` signs in and opens
+  `SubsonicLibrary` for Navidrome, `JellyfinLibrary` and `PlexLibrary`, all browsing
+  Artists/Albums/Playlists into `LibraryFolder`s and `StationTrack`s), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
   `colors.toml`), `TimeText`.
 - `src/OmarchyAmp.Audio`: `IPlayer` and `OpenAlPlayer` (OpenAL Soft streaming), `NullPlayer` (no
   device), and the decoders behind `IAudioDecoder`: WAV, MP3 (NLayer), Vorbis (NVorbis), and
@@ -38,12 +41,14 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - `src/OmarchyAmp.Avalonia`: the app (assembly `AVAOmarchyAMP`). `MainViewModel`
   (CommunityToolkit.Mvvm), `MainWindow` (keys, drag and drop, pickers, the 60 fps frame timer),
   `SpectrumView` (custom-drawn visualizer),
-  `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
+  `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
   `ThemeService` (the chosen theme to `Amp*` brushes: System = Omarchy's colors.toml, or
   `BuiltInThemes` Dark/Light from the OS setting; else a `BuiltInThemes` palette, shared with AVAERD).
 - `tests/OmarchyAmp.Tests`: xunit v3. `ManualShots` draws the window headless (Skia) for the
   guide's and README's pictures, only when `MANUAL_SHOTS` is set; it uses a stand-in `IPlayer`,
   made-up WAVs, and saved cliamp data and Omarchy's stock Tokyo Night theme from `Fixtures/`.
+  `FakeMusicServers` are in-memory Navidrome, Jellyfin and Plex APIs, used by `MediaServerTests`
+  and the Library pictures.
 - `docs/manual`: the user guide. `build.sh` takes the pictures, then `build.js` (docx) writes the
   Word file and LibreOffice the PDF. When a feature changes, update `build.js` and rebuild.
 
@@ -75,8 +80,14 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - **Equalizer threading.** The UI calls `Equalizer.Set` with an immutable `EqualizerSettings`. The
   audio thread notices the new reference at its next block and rebuilds its coefficients. Never
   mutate a settings object after passing it in. `Configure` runs per track and `Reset` runs on seek.
+- **Music servers stream original files.** A server track's `Url` carries its own credentials
+  (Subsonic `u/t/s` with `format=raw`, Jellyfin `static=true&api_key`, Plex `X-Plex-Token`), so
+  `HttpSource` opens it as a ranged, seekable file with no headers. Never save a password:
+  Subsonic keeps md5(password + salt), Jellyfin its access token. Parse server JSON with
+  `JsonNode` (no reflection serializers), and let lists be missing or a bare object (`Items`).
+  Lists played from the Radio or Library tab share `MainViewModel.PlayFromList`.
 - **Short windows scroll.** Hyprland tiles windows small. `MainWindow.FitLayout` keeps the layout
-  grid at least tall enough for the player, the EQ, the playlist (160 px) or radio tab (300 px) and
+  grid at least tall enough for the player, the EQ, the playlist (160 px) or radio and library tabs (300 px) and
   the bottom bar, and lets
   the `ScrollViewer` handle the rest.
 - **Settings** are saved one second after a change and again on `desktop.Exit` (not
