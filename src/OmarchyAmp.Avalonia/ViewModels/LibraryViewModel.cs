@@ -61,22 +61,46 @@ public sealed partial class LibraryViewModel : ObservableObject
     }
 
     public LibraryViewModel(HttpClient http, IEnumerable<MediaServer> servers, string? lastServer,
-        Action<string, IReadOnlyList<StationTrack>, int> playTracks, Action<string, IEnumerable<StationTrack>> addTracks)
+        Action<string, IReadOnlyList<StationTrack>, int> playTracks, Action<string, IEnumerable<StationTrack>> addTracks, string? downloadsFolder = null)
     {
         _http = http;
         _playTracks = playTracks;
         _addTracks = addTracks;
-        _servers = servers.ToList();
+        _servers = servers.Where(s => !s.IsDownloads).ToList();
+        // The downloads folder comes first: it's always there, and plays without the internet.
+        if (downloadsFolder is not null) Servers.Add(DownloadsEntry(downloadsFolder));
         foreach (var s in _servers) Servers.Add(s);
-        Server = _servers.FirstOrDefault(s => s.Name == lastServer) ?? _servers.FirstOrDefault();
+        Server = Servers.FirstOrDefault(s => s.Name == lastServer) ?? _servers.FirstOrDefault() ?? Servers.FirstOrDefault();
     }
+
+    private static MediaServer DownloadsEntry(string folder) => new(MediaServerKind.Downloads, "Downloads", folder);
+
+    /// <summary>Points the Downloads entry at another folder (and shows it, if it's showing).</summary>
+    public void SetDownloadsFolder(string folder)
+    {
+        var at = Servers.ToList().FindIndex(s => s.IsDownloads);
+        var showing = Server?.IsDownloads == true;
+        var entry = DownloadsEntry(folder);
+        if (at >= 0) Servers[at] = entry;
+        else Servers.Insert(0, entry);
+        if (showing) Server = entry;
+    }
+
+    /// <summary>The window offers a folder picker when this is raised.</summary>
+    public event Action? ChooseDownloadsFolderRequested;
+
+    [RelayCommand]
+    private void ChooseDownloadsFolder() => ChooseDownloadsFolderRequested?.Invoke();
+
+    public bool IsDownloads => Server?.IsDownloads == true;
+    public bool CanRemove => Server is { IsDownloads: false };
 
     public ObservableCollection<MediaServer> Servers { get; } = [];
     public ObservableCollection<LibraryItem> Items { get; } = [];
     public IReadOnlyList<MediaServer> SavedServers => _servers;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasServer), nameof(NoServer))]
+    [NotifyPropertyChangedFor(nameof(HasServer), nameof(NoServer), nameof(IsDownloads), nameof(CanRemove))]
     public partial MediaServer? Server { get; set; }
 
     public bool HasServer => Server is not null;
@@ -134,8 +158,8 @@ public sealed partial class LibraryViewModel : ObservableObject
         var existing = _servers.FindIndex(s => s.Name == server.Name);
         if (existing >= 0)
         {
+            Servers[Servers.IndexOf(_servers[existing])] = server;
             _servers[existing] = server;
-            Servers[existing] = server;
         }
         else
         {
@@ -149,10 +173,10 @@ public sealed partial class LibraryViewModel : ObservableObject
     [RelayCommand]
     private void RemoveServer()
     {
-        if (Server is not { } server) return;
+        if (Server is not { IsDownloads: false } server) return;
         _servers.Remove(server);
         Servers.Remove(server);
-        Server = _servers.FirstOrDefault();
+        Server = _servers.FirstOrDefault() ?? Servers.FirstOrDefault();
         Message = $"Removed {server.Name}.";
     }
 
@@ -260,7 +284,7 @@ public sealed partial class LibraryViewModel : ObservableObject
         _load?.Cancel();
         var load = _load = new CancellationTokenSource();
         IsLoading = true;
-        Message = folder is null ? $"Connecting to {library.Server.Name}…" : $"Loading {folder.Title}…";
+        Message = folder is null ? (library.Server.IsDownloads ? "Reading your downloads…" : $"Connecting to {library.Server.Name}…") : $"Loading {folder.Title}…";
         try
         {
             var listing = await library.BrowseAsync(folder, load.Token);
@@ -270,7 +294,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             ShowLocation();
             if (!keepFilter) Filter = "";
             Rebuild();
-            Message = folder is null ? $"{library.Server.KindLabel} at {library.Server.Url}"
+            Message = folder is null ? (library.Server.IsDownloads ? $"Your downloads, in {library.Server.Url}: they play without the internet." : $"{library.Server.KindLabel} at {library.Server.Url}")
                 : listing.Tracks.Count > 0 ? $"{MusicLibrary.Count(listing.Tracks.Count, "track")}. Double-click one to play it; the rest follow."
                 : listing.Folders.Count > 0 ? MusicLibrary.Count(listing.Folders.Count, Noun(folder.Kind))
                 : "Nothing here.";

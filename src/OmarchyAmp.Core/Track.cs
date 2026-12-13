@@ -27,6 +27,9 @@ public sealed class Track
 
     public TimeSpan? Duration { get; set; }
 
+    /// <summary>The list entry it came from (a server's, a station's, the Web tab's), with its artist, album and number, for downloading.</summary>
+    public StationTrack? Source { get; set; }
+
     public override string ToString() => Title;
 
     private static string TitleFromUrl(string url)

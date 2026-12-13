@@ -68,7 +68,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Radio = new RadioViewModel(directory ?? new RadioDirectory(HttpSource.Client), settings.MyStations, PlayStation, AddStationToPlaylist,
             PlayStationTrack, AddStationTracksToPlaylist);
         Radio.MyStationsChanged += ScheduleSave;
-        Library = new LibraryViewModel(libraryHttp ?? HttpSource.Client, settings.MediaServers, settings.LibraryServer, PlayFromList, AddListTracksToPlaylist);
+        Downloads = new Downloader(settings.DownloadFolder ?? Downloader.DefaultFolder, libraryHttp ?? HttpSource.Client, ytDlp ?? YtDlp.Default);
+        Downloads.Changed += job => Dispatcher.UIThread.Post(() => OnDownloadChanged(job));
+        Library = new LibraryViewModel(libraryHttp ?? HttpSource.Client, settings.MediaServers, settings.LibraryServer, PlayFromList, AddListTracksToPlaylist,
+            Downloads.Folder);
         Library.ServersChanged += ScheduleSave;
         Web = new WebViewModel(ytDlp ?? YtDlp.Default, settings.WebSite, PlayFromList, AddListTracksToPlaylist);
         Web.SiteChanged += ScheduleSave;
@@ -194,6 +197,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         MyStations = Radio.MyStations,
         MediaServers = Library.SavedServers,
         LibraryServer = Library.Server?.Name,
+        DownloadFolder = Downloads.Folder == Path.GetFullPath(Downloader.DefaultFolder) ? null : Downloads.Folder,
         WebSite = Web.Site,
         Plugins = PluginHost?.Settings ?? _pluginSettings,
     }.Save(_settingsPath);
@@ -339,6 +343,97 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Tracks.Clear();
         for (var i = 0; i < _playlist.Tracks.Count; i++)
             Tracks.Add(new TrackItem(_playlist.Tracks[i], i + 1) { IsCurrent = i == _playlist.CurrentIndex });
+        ShowDownloadMarks();
+    }
+
+    // ---- Downloads --------------------------------------------------------------------------
+
+    /// <summary>Saves tracks into the downloads folder, so they play without the internet.</summary>
+    public Downloader Downloads { get; }
+
+    /// <summary>Where downloads go. Changing it doesn't move what's there.</summary>
+    public string DownloadFolder
+    {
+        get => Downloads.Folder;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || Path.GetFullPath(value) == Downloads.Folder) return;
+            Downloads.Folder = value;
+            Library.SetDownloadsFolder(Downloads.Folder);
+            ShowDownloadMarks();
+            OnPropertyChanged();
+            ScheduleSave();
+            Status = $"Downloads now go to {Downloads.Folder}.";
+        }
+    }
+
+    /// <summary>Downloads the playlist's tracks at these positions (0-based); says what it did.</summary>
+    public string DownloadTracks(IEnumerable<int> indexes)
+    {
+        var tracks = indexes.Where(i => i >= 0 && i < _playlist.Tracks.Count).Distinct().Order().Select(i => _playlist.Tracks[i]).ToList();
+        if (tracks.Count == 0) return Status = "Select the tracks to download first.";
+        int queued = 0, local = 0, saved = 0;
+        foreach (var track in tracks)
+        {
+            if (!track.IsStream) { local++; continue; }
+            if (Downloads.LocalCopy(track.Path) is not null) { saved++; continue; }
+            Downloads.Add(Request(track));
+            queued++;
+        }
+        var parts = new List<string>();
+        if (queued > 0) parts.Add(queued == 1 ? "Downloading 1 track" : $"Downloading {queued} tracks");
+        if (saved > 0) parts.Add(saved == 1 ? "1 is already downloaded" : $"{saved} are already downloaded");
+        if (local > 0) parts.Add(local == 1 ? "1 is a file on this computer already" : $"{local} are files on this computer already");
+        ShowDownloadMarks();
+        return Status = string.Join("; ", parts) + (queued > 0 ? $" to {Downloads.Folder}." : ".");
+    }
+
+    /// <summary>What to download for a playlist track: its list entry's details when it has them, else its title.</summary>
+    private static DownloadRequest Request(Track track) => track.Source is { } s
+        ? new DownloadRequest(track.Path, s.Title) { Artist = s.Artist, Album = s.Album, Number = s.Number, Format = s.Format, Duration = s.Duration ?? track.Duration }
+        : new DownloadRequest(track.Path, track.Title) { Duration = track.Duration };
+
+    private void OnDownloadChanged(DownloadJob job)
+    {
+        ShowDownloadMarks();
+        var jobs = Downloads.Jobs;
+        var active = jobs.Count(j => j.State is DownloadState.Waiting or DownloadState.Downloading);
+        var name = Downloader.Names(job.Request) is var (artist, title, _) ? $"{artist} - {title}" : job.Request.Title;
+        switch (job.State)
+        {
+            case DownloadState.Done:
+                Status = active > 0 ? $"Downloaded {name}; {active} to go." : $"Downloaded {name}. It's in the Library tab under Downloads.";
+                if (Library.Server?.IsDownloads == true) Library.RefreshCommand.Execute(null);
+                break;
+            case DownloadState.Failed:
+                Status = $"Couldn't download {name}: {job.Error}";
+                break;
+        }
+    }
+
+    /// <summary>Marks each playlist row: downloading (and how far), saved, or failed.</summary>
+    public void ShowDownloadMarks()
+    {
+        var jobs = Downloads.Jobs.GroupBy(j => Downloader.Key(j.Request.Url)).ToDictionary(g => g.Key, g => g.Last());
+        foreach (var item in Tracks)
+        {
+            var track = item.Track;
+            if (!track.IsStream) { item.DownloadMark = ""; item.DownloadTip = null; continue; }
+            if (Downloads.LocalCopy(track.Path) is { } file)
+            {
+                item.DownloadMark = "✓";
+                item.DownloadTip = $"Downloaded: plays from {file}";
+                continue;
+            }
+            if (!jobs.TryGetValue(Downloader.Key(track.Path), out var job)) { item.DownloadMark = ""; item.DownloadTip = null; continue; }
+            (item.DownloadMark, item.DownloadTip) = job.State switch
+            {
+                DownloadState.Waiting => ("↓", "Waiting to download"),
+                DownloadState.Downloading => (job.Progress >= 0 ? $"↓{job.Progress * 100:0}%" : "↓", "Downloading"),
+                DownloadState.Failed => ("✗", $"Couldn't download it: {job.Error}"),
+                _ => ("", null),
+            };
+        }
     }
 
     private void MarkCurrent()
@@ -473,7 +568,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // Every entry is a URL, so each one became one track, in order.
         if (added == list.Count)
         {
-            for (var i = 0; i < added; i++) _playlist.Tracks[first + i].Duration = list[i].Duration;
+            for (var i = 0; i < added; i++)
+            {
+                _playlist.Tracks[first + i].Duration = list[i].Duration;
+                _playlist.Tracks[first + i].Source = list[i];
+            }
             RebuildItems();
         }
         Status = added == 1 ? $"Added 1 track from {source} to the playlist." : $"Added {added} tracks from {source} to the playlist.";
@@ -530,6 +629,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private async void Open(string location, string name, string? format = null)
     {
         var generation = ++_generation;
+        // A track downloaded earlier plays from its file: no network needed.
+        var offline = PlaylistFiles.IsUrl(location) && Downloads.LocalCopy(location) is { } copy ? copy : null;
+        if (offline is not null) location = offline;
         var isUrl = PlaylistFiles.IsUrl(location);
         _location = location;
         _formatHint = format;
@@ -729,6 +831,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     {
         _saveTimer.Stop();
         SaveSettings();
+        Downloads.Dispose();
         _player.Dispose();
     }
 }

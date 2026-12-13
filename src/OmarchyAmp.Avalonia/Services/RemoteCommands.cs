@@ -221,12 +221,37 @@ public sealed class RemoteCommands(MainViewModel vm)
                 vm.ClearPlaylistCommand.Execute(null);
                 message = "The playlist is empty.";
                 break;
+            case "download":
+                if (args.Count > 0 && args[0].Equals("folder", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (args.Count > 1)
+                    {
+                        var folder = string.Join(' ', args.Skip(1));
+                        if (!Path.IsPathRooted(folder)) throw new RemoteException("Give the folder's full path.");
+                        vm.DownloadFolder = folder;
+                    }
+                    message = $"Downloads go to {vm.DownloadFolder}";
+                    break;
+                }
+                IEnumerable<int> which;
+                if (args.Count == 0)
+                {
+                    var current = vm.Tracks.ToList().FindIndex(t => t.IsCurrent);
+                    which = current >= 0 ? [current] : vm.SelectedIndex >= 0 ? [vm.SelectedIndex] : throw new RemoteException("Nothing is playing: give the tracks' numbers (see playlist), or all.");
+                }
+                else if (args[0].Equals("all", StringComparison.OrdinalIgnoreCase)) which = Enumerable.Range(0, vm.Tracks.Count);
+                else which = args.Select(a => int.TryParse(a, out var n) && n >= 1 && n <= vm.Tracks.Count ? n - 1
+                    : throw new RemoteException($"“{a}” isn't a track number in the playlist (1 to {vm.Tracks.Count}).")).ToList();
+                if (vm.Tracks.Count == 0) throw new RemoteException("The playlist is empty.");
+                message = vm.DownloadTracks(which);
+                break;
             case "playlist":
                 items = new JsonArray(vm.Tracks.Select(t =>
                 {
                     var o = new JsonObject { ["number"] = t.Number, ["title"] = t.Title, ["current"] = t.IsCurrent };
                     if (t.Track.Duration is { } d) o["duration"] = Math.Round(d.TotalSeconds, 1);
                     if (t.Track.IsStream) o["url"] = t.Track.Path; else o["path"] = t.Track.Path;
+                    if (t.Track.IsStream && vm.Downloads.LocalCopy(t.Track.Path) is { } copy) o["downloaded"] = copy;
                     return (JsonNode)o;
                 }).ToArray());
                 break;

@@ -31,7 +31,12 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `SubsonicLibrary` for Navidrome, `JellyfinLibrary` and `PlexLibrary`, all browsing
   Artists/Albums/Playlists into `LibraryFolder`s and `StationTrack`s), `YtDlp` (runs yt-dlp: flat
   searches and page listings into the same `LibraryListing`, and `ResolveAsync` for a page's audio
-  address and headers), `Programs` (finds ffmpeg, ffprobe and yt-dlp), the control CLI's `Remote` (`RemoteRequest` and
+  address and headers, and `DownloadAsync`), `Downloader` (`Downloads.cs`: saves playlist tracks
+  into the downloads folder, two at a time, server files as they are and pages through yt-dlp then
+  ffmpeg tagging; its index `.avaomarchyamp-downloads.json` maps `Downloader.Key(url)` to the file,
+  and `LocalCopy` is how `MainViewModel.Open` plays the saved file instead) and `DownloadsLibrary`
+  (the folder as an `IMusicLibrary`, the Library tab's always-first "Downloads" entry, kind
+  `MediaServerKind.Downloads`, never saved), `Programs` (finds ffmpeg, ffprobe and yt-dlp), the control CLI's `Remote` (`RemoteRequest` and
   `RemoteResponse` as one line of JSON each, `RemoteControl` client and socket path, `RemoteServer`,
   `RemoteArgs` for on/off, volumes, times and speeds, `RemoteStatus` text) and `RemoteCli` (argv to
   a request, printing, exit codes), `Plugins/` (`PluginManifest` reads and checks `plugin.json` and
@@ -118,6 +123,11 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   yt-dlp's `http_headers` on to ffmpeg, and keep `-request_size` (1 MB, when ffmpeg has it):
   YouTube slows a single open-ended request to playing speed. A YouTube uploader is a channel, so
   it goes in `StationTrack.Album` (the details line), not `Artist`.
+- **Downloads never store secrets.** `Downloader.Key` drops sign-in and format parameters
+  (`u t s p v c f`, `api_key`, `X-Plex-Token`...) from server addresses, so a new token still finds
+  the saved file and no token reaches the folder; a yt-dlp page keeps its whole address (YouTube's
+  `v` is the video). Index paths must stay inside the folder. Live streams (ICY headers, playlist
+  types, over 2 GB) are refused. Files are named only through `Downloader.RelativePath`/`Safe`.
 - **The control CLI is the same executable.** `RemoteCli.IsCommand` decides from the first word,
   so a new command must be added to `RemoteCli.Commands`, `RemoteCommands` and the help text. The
   player checks arguments (one place for the rules); the client only makes paths absolute, since

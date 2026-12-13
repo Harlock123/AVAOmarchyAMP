@@ -13,4 +13,8 @@ public sealed partial class TrackItem(Track track, int number) : ObservableObjec
     [ObservableProperty] public partial string DurationText { get; set; } = track.Duration is { } d ? TimeText.Format(d) : "";
 
     public string Title => Track.Title;
+
+    /// <summary>"✓" downloaded, "↓42%" on its way, "✗" failed, or nothing.</summary>
+    [ObservableProperty] public partial string DownloadMark { get; set; } = "";
+    [ObservableProperty] public partial string? DownloadTip { get; set; }
 }

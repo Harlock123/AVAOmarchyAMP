@@ -165,6 +165,9 @@ public sealed record StationTrack(string Title, string? Artist, string? Album, s
     /// <summary>"flac", "mp3"... when the list says and the address doesn't.</summary>
     public string? Format { get; init; }
 
+    /// <summary>Its number on its album, when the server says.</summary>
+    public int? Number { get; init; }
+
     /// <summary>"Artist - Title", unless the title already says who it's by.</summary>
     public string DisplayName => Artist is { } a && !Title.Contains(a, StringComparison.OrdinalIgnoreCase) ? $"{a} - {Title}" : Title;
 }

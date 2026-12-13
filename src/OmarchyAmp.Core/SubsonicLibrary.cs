@@ -100,6 +100,7 @@ internal sealed class SubsonicLibrary(MediaServer server, HttpClient http) : IMu
         {
             Duration = Num(s, "duration") is > 0 and var d ? TimeSpan.FromSeconds(d) : null,
             Format = Str(s, "suffix"),
+            Number = Num(s, "track") is > 0 and var n ? (int)n : null,
         };
 
     /// <summary>The original file (format=raw, so it has a length and seeks), signed like every other call.</summary>

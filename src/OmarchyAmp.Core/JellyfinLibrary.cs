@@ -107,6 +107,7 @@ internal sealed class JellyfinLibrary(MediaServer server, HttpClient http) : IMu
             // Ticks are 100 ns.
             Duration = Num(s, "RunTimeTicks") is > 0 and var t ? TimeSpan.FromTicks(t) : null,
             Format = Str(s, "Container") ?? Str(Items(s, "MediaSources").FirstOrDefault(), "Container"),
+            Number = Num(s, "IndexNumber") is > 0 and var n ? (int)n : null,
         };
     }
 

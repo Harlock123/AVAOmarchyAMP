@@ -8,7 +8,7 @@ namespace OmarchyAmp.Avalonia.Views;
 /// <summary>The sign-in form's fields; the labels and hints follow the kind of server.</summary>
 public sealed partial class ServerSignIn : ObservableObject
 {
-    public IReadOnlyList<MediaServerKind> Kinds { get; } = Enum.GetValues<MediaServerKind>();
+    public IReadOnlyList<MediaServerKind> Kinds { get; } = Enum.GetValues<MediaServerKind>().Where(k => k != MediaServerKind.Downloads).ToList();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsUser), nameof(SecretLabel), nameof(Hint), nameof(AddressHint))]

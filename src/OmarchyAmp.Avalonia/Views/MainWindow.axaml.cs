@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
             if (Vm is not { } vm) return;
             vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedTab)) FitLayout(); };
             vm.Library.AddServerRequested += OnAddServer;
+            vm.Library.ChooseDownloadsFolderRequested += ChooseDownloadsFolder;
         };
         // ~60 fps for the visualizer and clock.
         _frameTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) => OnFrame());
@@ -336,6 +337,42 @@ public sealed partial class MainWindow : Window
             ],
         });
         Vm?.AddPaths(files.Select(f => f.TryGetLocalPath()).OfType<string>(), autoPlay: true);
+    }
+
+    // ---- Downloads ----
+
+    private void OnDownloadSelected(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var selected = PlaylistBox.Selection.SelectedIndexes.ToList();
+        if (selected.Count == 0 && vm.SelectedIndex >= 0) selected.Add(vm.SelectedIndex);
+        vm.DownloadTracks(selected);
+    }
+
+    private void OnDownloadAll(object? sender, RoutedEventArgs e) => Vm?.DownloadTracks(Enumerable.Range(0, Vm.Tracks.Count));
+
+    private void OnShowDownloads(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        vm.SelectedTab = 2;
+        if (vm.Library.Servers.FirstOrDefault(s => s.IsDownloads) is { } downloads)
+        {
+            if (vm.Library.Server == downloads) vm.Library.RefreshCommand.Execute(null);
+            else vm.Library.Server = downloads;
+        }
+    }
+
+    private void OnChooseDownloadsFolder(object? sender, RoutedEventArgs e) => ChooseDownloadsFolder();
+
+    private async void ChooseDownloadsFolder()
+    {
+        if (Vm is not { } vm) return;
+        var start = Directory.Exists(vm.DownloadFolder) ? await StorageProvider.TryGetFolderFromPathAsync(vm.DownloadFolder) : null;
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Where downloads go", AllowMultiple = false, SuggestedStartLocation = start,
+        });
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) vm.DownloadFolder = path;
     }
 
     private async void OnOpenFolder(object? sender, RoutedEventArgs e)

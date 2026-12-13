@@ -50,6 +50,11 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
   follow, or add them to your playlist, where they stay as links. yt-dlp finds each track's audio
   when it plays, and ffmpeg plays it, seeking included (in 1 MB requests, so YouTube doesn't
   throttle it); live streams play live. Needs `yt-dlp` and `ffmpeg` installed.
+- **Downloads for offline**: select playlist tracks from a server, a station's songs or the Web
+  tab and press **Download** (or right-click). Server files are saved as they are; web tracks as
+  yt-dlp's best audio, unconverted and tagged by ffmpeg; all named `Artist/Album/01 Artist -
+  Title`, in `~/Music/AVAOmarchyAMP` or a folder you choose. A downloaded track then always plays
+  from its file, and the Library tab's **Downloads** browses them with no network at all.
 - **Files on the web**: a track or file on a server (like cliamp's station tracks or the Omarchy
   anthem) plays as a file, with its length, a working seek bar and speed control. It's fetched in
   pieces as it plays, so it starts at once and never downloads more than it needs.
@@ -101,7 +106,7 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 
 Click the clock to switch between elapsed and remaining time.
 
-Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers, the Web tab's site and which plugins are on are remembered in
+Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers, the downloads folder, the Web tab's site and which plugins are on are remembered in
 `~/.config/AVAOmarchyAMP/settings.json` (`%APPDATA%\AVAOmarchyAMP` on Windows).
 
 ## Control it from a terminal
@@ -116,6 +121,7 @@ AVAOmarchyAMP seek 1:30              # or +10 / -10 seconds
 AVAOmarchyAMP speed 1.25             # shuffle, repeat and mono take on/off/toggle (repeat: off/all/one/cycle)
 AVAOmarchyAMP eq Rock                # eq list, eq off; theme Nord, theme list; vis scope
 AVAOmarchyAMP open ~/Music/Album     # add and play now; queue adds; clear empties; playlist lists
+AVAOmarchyAMP download 3 4           # save playlist tracks for offline; download all; download folder PATH
 AVAOmarchyAMP status --json          # any command's answer as JSON
 ```
 

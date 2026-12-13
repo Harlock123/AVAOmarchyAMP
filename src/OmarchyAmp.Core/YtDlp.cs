@@ -92,6 +92,39 @@ public sealed class YtDlp
         return ParseMedia(json);
     }
 
+    /// <summary>
+    /// Saves a page's best audio into <paramref name="folder"/> as it comes (no converting), and
+    /// says where it went and its codec ("opus", "mp4a.40.2"...). <paramref name="progress"/> gets 0 to 1.
+    /// </summary>
+    public async Task<(string File, string? Codec)> DownloadAsync(string url, string folder, Action<double>? progress = null, CancellationToken ct = default)
+    {
+        string[] args =
+        [
+            "-f", "bestaudio/best", "--no-playlist", "--no-warnings", "--newline", "--progress",
+            "--progress-template", "download:[progress] %(progress._percent_str)s",
+            "-o", Path.Combine(folder, "%(id)s.%(ext)s"),
+            "--print", "after_move:[file] %(filepath)s", "--print", "after_move:[codec] %(acodec)s",
+            url,
+        ];
+        string? file = null, codec = null;
+        void Line(string line)
+        {
+            line = line.Trim();
+            if (line.StartsWith("[progress]", StringComparison.Ordinal))
+            {
+                var number = line["[progress]".Length..].Trim().TrimEnd('%');
+                if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var percent)) progress?.Invoke(Math.Clamp(percent / 100, 0, 1));
+            }
+            else if (line.StartsWith("[file] ", StringComparison.Ordinal)) file = line[7..].Trim();
+            else if (line.StartsWith("[codec] ", StringComparison.Ordinal)) codec = line[8..].Trim() is { Length: > 0 } c && c != "NA" && c != "none" ? c : null;
+        }
+        if (_run is not null)
+            foreach (var line in (await _run(args, ct)).Split('\n')) Line(line);
+        else await RunLinesAsync(args, Line, TimeSpan.FromMinutes(30), ct);
+        if (file is null || !File.Exists(file)) throw new YtDlpException("yt-dlp didn't save the audio.");
+        return (file, codec);
+    }
+
     public static string SiteName(WebSite site) => site == WebSite.SoundCloud ? "SoundCloud" : "YouTube";
 
     // ---- Reading yt-dlp's JSON ----------------------------------------------------------------
@@ -267,6 +300,50 @@ public sealed class YtDlp
                 catch (InvalidOperationException) { }
                 ct.ThrowIfCancellationRequested();
                 throw new YtDlpException("yt-dlp took too long to answer.");
+            }
+        }
+    }
+
+    /// <summary>Runs yt-dlp, handing each line it prints to <paramref name="line"/> as it comes (for long jobs with progress).</summary>
+    private async Task RunLinesAsync(IReadOnlyList<string> args, Action<string> line, TimeSpan limit, CancellationToken ct)
+    {
+        var program = Program ?? throw new YtDlpException(NotInstalled);
+        var info = new ProcessStartInfo(program)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+        foreach (var arg in args) info.ArgumentList.Add(arg);
+        Process process;
+        try
+        {
+            process = Process.Start(info) ?? throw new YtDlpException("yt-dlp didn't start.");
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new YtDlpException($"yt-dlp didn't start: {ex.Message}");
+        }
+        using (process)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(limit);
+            var errors = process.StandardError.ReadToEndAsync(timeout.Token);
+            try
+            {
+                while (await process.StandardOutput.ReadLineAsync(timeout.Token) is { } text) line(text);
+                await process.WaitForExitAsync(timeout.Token);
+                if (process.ExitCode != 0) throw new YtDlpException(ErrorMessage(await errors));
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); }
+                catch (InvalidOperationException) { }
+                ct.ThrowIfCancellationRequested();
+                throw new YtDlpException("yt-dlp took too long.");
             }
         }
     }

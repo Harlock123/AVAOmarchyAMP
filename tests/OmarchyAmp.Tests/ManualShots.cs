@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Net;
 using System.Reflection;
 using Avalonia;
@@ -62,7 +63,9 @@ public sealed class ManualShots
         {
             User = FakeNavidrome.User, Salt = "c19b2d", Token = SubsonicLibrary.MakeToken(FakeNavidrome.Password, "c19b2d"),
         };
-        var vm = new MainViewModel(player, new AppSettings { Volume = 0.72, MediaServers = [server] }, Path.Combine(music, "settings.json"),
+        var downloads = Path.Combine(music, "Downloads");
+        WriteDownloads(downloads);
+        var vm = new MainViewModel(player, new AppSettings { Volume = 0.72, MediaServers = [server], DownloadFolder = downloads }, Path.Combine(music, "settings.json"),
             new RadioDirectory(new HttpClient(new Cliamp())), navidrome, new FakeYtDlp().Create());
         vm.ThemeChosen += theme.Use;
         var w = new MainWindow { DataContext = vm, ThemeSource = theme, Width = 560, Height = 740, LibraryHttp = navidrome };
@@ -148,6 +151,17 @@ public sealed class ManualShots
             Shot(w, dir, "library-albums");
             lib.HomeCommand.Execute(null);
             lib.PlayingUrl = null;
+
+            // Downloads: the same album saved to this computer, and a web track.
+            var navidromeEntry = lib.Server;
+            lib.Server = lib.Servers.First(s => s.IsDownloads);
+            Until(() => lib.Items.Count == 3 && !lib.IsLoading);
+            Open(lib, "Artists");
+            Run(w, 0.3);
+            Shot(w, dir, "downloads");
+            lib.HomeCommand.Execute(null);
+            lib.Server = navidromeEntry;
+            Until(() => lib.Items.Count == 3 && !lib.IsLoading);
 
             // The Web tab: a YouTube search, then a playlist from it, its second track playing.
             vm.SelectedTab = 3;
@@ -235,6 +249,28 @@ public sealed class ManualShots
             w.Close();
             Directory.Delete(music, recursive: true);
         }
+    }
+
+    /// <summary>A downloads folder as the app leaves it: an album from the server and two web tracks, with its index.</summary>
+    private static void WriteDownloads(string folder)
+    {
+        var tracks = new JsonArray();
+        void Add(string file, string title, string artist, string? album, int? number, double seconds)
+        {
+            var path = Path.Combine(folder, file.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, [0]);
+            var o = new JsonObject { ["key"] = "https://example/" + file, ["file"] = file, ["title"] = title, ["artist"] = artist, ["seconds"] = seconds };
+            if (album is not null) o["album"] = album;
+            if (number is not null) o["number"] = number;
+            tracks.Add(o);
+        }
+        string[] songs = ["Night Drive", "Neon Rain", "Coastline", "Afterglow"];
+        for (var i = 0; i < songs.Length; i++)
+            Add($"Harbour Lights/Neon Coast/{i + 1:00} Harbour Lights - {songs[i]}.flac", songs[i], "Harbour Lights", "Neon Coast", i + 1, 200 + 17 * i);
+        Add("Glass Coast/Glass Coast - Tidal.opus", "Tidal", "Glass Coast", null, null, 245);
+        Add("Lo-Fi Lantern/Lo-Fi Lantern - Rainy Window.m4a", "Rainy Window", "Lo-Fi Lantern", null, null, 3600);
+        File.WriteAllText(Path.Combine(folder, Downloader.IndexName), new JsonObject { ["tracks"] = tracks }.ToJsonString());
     }
 
     // ---- Driving the window ------------------------------------------------------------------

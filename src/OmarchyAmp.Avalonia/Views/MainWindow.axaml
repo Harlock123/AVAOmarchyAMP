@@ -131,6 +131,8 @@
         <Button Classes="small" Content="+ Files" Click="OnOpenFiles" />
         <Button Classes="small" Content="+ Folder" Click="OnOpenFolder" />
         <Button Classes="small" Content="Clear" Command="{Binding ClearPlaylistCommand}" />
+        <Button Classes="small" Content="Download" Click="OnDownloadSelected"
+                ToolTip.Tip="Save the selected tracks (from a server, a station's songs or the Web tab) so they play without the internet; Ctrl or Shift selects several. Right-click for more." />
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
         <Button x:Name="PluginsButton" Classes="small" Content="Plugins" Click="OnPlugins"
@@ -148,7 +150,7 @@
                       IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsZero}, Mode=OneWay}" />
         <ToggleButton Classes="small tab" Content="Radio" Click="OnRadioTab" ToolTip.Tip="Internet radio and streams (Ctrl+L: open a URL)"
                       IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsOne}, Mode=OneWay}" />
-        <ToggleButton Classes="small tab" Content="Library" Click="OnLibraryTab" ToolTip.Tip="Your music on a Navidrome, Jellyfin or Plex server"
+        <ToggleButton Classes="small tab" Content="Library" Click="OnLibraryTab" ToolTip.Tip="Your downloads, and your music on a Navidrome, Jellyfin or Plex server"
                       IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsTwo}, Mode=OneWay}" />
         <ToggleButton Classes="small tab" Content="Web" Click="OnWebTab" ToolTip.Tip="YouTube, SoundCloud, Bandcamp and more, through yt-dlp"
                       IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsThree}, Mode=OneWay}" />
@@ -156,16 +158,28 @@
 
       <Border Grid.Row="1" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
               IsVisible="{Binding SelectedTab, Converter={x:Static vm:Converters.IsZero}}">
-        <ListBox x:Name="PlaylistBox" Classes="playlist" ItemsSource="{Binding Tracks}"
+        <ListBox x:Name="PlaylistBox" Classes="playlist" ItemsSource="{Binding Tracks}" SelectionMode="Multiple"
                  SelectedIndex="{Binding SelectedIndex}" DoubleTapped="OnPlaylistDoubleTapped">
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Download" Click="OnDownloadSelected" />
+              <MenuItem Header="Download all" Click="OnDownloadAll" />
+              <Separator />
+              <MenuItem Header="Show downloads in the Library" Click="OnShowDownloads" />
+              <MenuItem Header="Downloads folder…" Click="OnChooseDownloadsFolder" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:TrackItem">
-              <Grid ColumnDefinitions="36,*,Auto">
+              <Grid ColumnDefinitions="36,*,Auto,Auto">
                 <TextBlock Text="{Binding Number, StringFormat={}{0}.}" FontFamily="{StaticResource MonoFont}" FontSize="12"
                            Foreground="{DynamicResource AmpDim}" Classes.current="{Binding IsCurrent}" />
                 <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis"
                            Classes.current="{Binding IsCurrent}" />
-                <TextBlock Grid.Column="2" Text="{Binding DurationText}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                <TextBlock Grid.Column="2" Text="{Binding DownloadMark}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                           Foreground="{DynamicResource AmpAccent}" Margin="8,0,0,0" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding DownloadTip}" />
+                <TextBlock Grid.Column="3" Text="{Binding DurationText}" FontFamily="{StaticResource MonoFont}" FontSize="12"
                            Foreground="{DynamicResource AmpDim}" Margin="8,0,0,0" Classes.current="{Binding IsCurrent}" />
               </Grid>
             </DataTemplate>
@@ -263,10 +277,10 @@
         </Grid>
       </Grid>
 
-      <!-- Library: a Navidrome, Jellyfin or Plex server, browsed as Artists, Albums and Playlists. -->
+      <!-- Library: your downloads, or a Navidrome, Jellyfin or Plex server, browsed as Artists, Albums and Playlists. -->
       <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6" DataContext="{Binding Library}" x:DataType="vm:LibraryViewModel"
             IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectedTab, Converter={x:Static vm:Converters.IsTwo}}">
-        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
           <ComboBox x:Name="ServerBox" ItemsSource="{Binding Servers}" SelectedItem="{Binding Server}" HorizontalAlignment="Stretch"
                     FontSize="11" MinHeight="24" Padding="8,2" PlaceholderText="No server yet" ToolTip.Tip="Which server to browse">
             <ComboBox.ItemTemplate>
@@ -282,8 +296,10 @@
                   ToolTip.Tip="Sign in to a Navidrome, Jellyfin or Plex server" />
           <Button Grid.Column="2" Classes="small" Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding HasServer}"
                   ToolTip.Tip="Ask the server again (F5)" />
-          <Button Grid.Column="3" Classes="small" Content="Remove" Command="{Binding RemoveServerCommand}" IsEnabled="{Binding HasServer}"
-                  ToolTip.Tip="Forget this server" />
+          <Button Grid.Column="3" Classes="small" Content="Remove" Command="{Binding RemoveServerCommand}" IsEnabled="{Binding CanRemove}"
+                  ToolTip.Tip="Forget this server" IsVisible="{Binding !IsDownloads}" />
+          <Button Grid.Column="4" Classes="small" Content="Folder…" Command="{Binding ChooseDownloadsFolderCommand}" IsVisible="{Binding IsDownloads}"
+                  ToolTip.Tip="{Binding Server.Url, StringFormat=Downloads go to {0}. Click to choose another folder.}" />
         </Grid>
 
         <Grid Grid.Row="1" ColumnDefinitions="Auto,*,170" ColumnSpacing="8" IsVisible="{Binding HasServer}">

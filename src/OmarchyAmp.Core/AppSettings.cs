@@ -23,6 +23,8 @@ public sealed record AppSettings
     public IReadOnlyList<MediaServer> MediaServers { get; init; } = [];
     /// <summary>The server the Library tab showed last.</summary>
     public string? LibraryServer { get; init; }
+    /// <summary>Where downloaded tracks go; null for ~/Music/AVAOmarchyAMP.</summary>
+    public string? DownloadFolder { get; init; }
     /// <summary>Where the Web tab searches.</summary>
     public WebSite WebSite { get; init; }
     /// <summary>Plugins turned on (with what was approved) or off, and their settings.</summary>

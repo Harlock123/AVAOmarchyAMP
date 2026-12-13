@@ -11,6 +11,8 @@ public enum MediaServerKind
     Navidrome,
     Jellyfin,
     Plex,
+    /// <summary>Not a server: the downloads folder on this computer, shown first in the Library tab and never saved.</summary>
+    Downloads,
 }
 
 /// <summary>
@@ -30,7 +32,9 @@ public sealed record MediaServer(MediaServerKind Kind, string Name, string Url)
     public string DeviceId { get; init; } = "";
 
     /// <summary>"Navidrome", "Jellyfin" or "Plex", for labels.</summary>
-    [JsonIgnore] public string KindLabel => Kind.ToString();
+    [JsonIgnore] public string KindLabel => Kind == MediaServerKind.Downloads ? "on this computer" : Kind.ToString();
+
+    [JsonIgnore] public bool IsDownloads => Kind == MediaServerKind.Downloads;
 
     public override string ToString() => Name;
 
@@ -89,6 +93,7 @@ public static class MusicLibrary
     {
         MediaServerKind.Navidrome => new SubsonicLibrary(server, http),
         MediaServerKind.Jellyfin => new JellyfinLibrary(server, http),
+        MediaServerKind.Downloads => new DownloadsLibrary(server.Url),
         _ => new PlexLibrary(server, http),
     };
 

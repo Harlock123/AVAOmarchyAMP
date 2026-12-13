@@ -97,6 +97,7 @@ internal sealed class PlexLibrary(MediaServer server, HttpClient http) : IMusicL
         {
             Duration = Num(m, "duration") is > 0 and var ms ? TimeSpan.FromMilliseconds(ms) : null,
             Format = Str(media, "container"),
+            Number = Num(m, "index") is > 0 and var n ? (int)n : null,
         };
     }
 

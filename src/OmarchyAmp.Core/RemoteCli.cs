@@ -15,7 +15,7 @@ public static class RemoteCli
     public static IReadOnlyList<string> Commands { get; } =
     [
         "play", "pause", "toggle", "stop", "next", "prev", "previous", "status", "volume", "seek", "speed",
-        "shuffle", "repeat", "mono", "eq", "theme", "vis", "queue", "open", "clear", "playlist", "plugins",
+        "shuffle", "repeat", "mono", "eq", "theme", "vis", "queue", "open", "clear", "playlist", "download", "plugins",
     ];
 
     private static readonly string[] HelpWords = ["help", "--help", "-h", "-?", "/?"];
@@ -56,6 +56,9 @@ public static class RemoteCli
           open PATH|URL...      Add to the playlist and play the first now
           clear                 Empty the playlist
           playlist              List the playlist (the playing track marked)
+          download [N...|all]   Save playlist tracks to play offline (default:
+                                the current one)
+          download folder [PATH]  Where downloads go, or change it
           plugins [list]        The plugins, and whether each is on
           plugins enable|disable ID
           plugins call ID COMMAND [ARGS]
@@ -145,7 +148,8 @@ public static class RemoteCli
             var number = node["number"]?.GetValue<int>() ?? 0;
             var current = node["current"]?.GetValue<bool>() == true ? "▶" : " ";
             var length = node["duration"] is JsonValue d ? "  " + RemoteStatus.Clock(d.GetValue<double>()) : "";
-            yield return $"{current} {number.ToString().PadLeft(width)}. {node["title"]}{length}";
+            var saved = node["downloaded"] is not null ? "  \u2713 downloaded" : "";
+            yield return $"{current} {number.ToString().PadLeft(width)}. {node["title"]}{length}{saved}";
         }
     }
 

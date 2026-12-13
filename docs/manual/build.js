@@ -162,7 +162,7 @@ TableOf(["System", "Build", "To run"], [
   ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Run `AVAOmarchyAMP`. The first time, macOS may ask you to allow it in System Settings › Privacy & Security."],
   ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`."],
 ], [2400, 2600, 4360]);
-P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 17 shows how to make the single-file builds.");
+P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 18 shows how to make the single-file builds.");
 H2("The window");
 P("The window opens with an empty playlist and a hint.");
 Img("start.png", "AVAOmarchyAMP when it starts: nothing to play yet.", 3.9);
@@ -324,7 +324,7 @@ TableOf(["Field", "What to put"], [
   ["**Name**", "How the server is listed. Leave it empty to use the address."],
 ], [2600, 6760]);
 P("**Sign in** checks the details with the server and adds it, or says what went wrong: a wrong password, an address that doesn't answer, or a server of another kind. Signing in again with the same name replaces the old sign-in.");
-Note("No password is saved. Navidrome is given a token made from the password and a random salt, which is how Subsonic apps sign in; Jellyfin gives the app its own access token. Plex's token is saved as you paste it. All of them are kept in `settings.json` (chapter 15), so treat that file as private.");
+Note("No password is saved. Navidrome is given a token made from the password and a random salt, which is how Subsonic apps sign in; Jellyfin gives the app its own access token. Plex's token is saved as you paste it. All of them are kept in `settings.json` (chapter 16), so treat that file as private.");
 H3("Finding your Plex token");
 Img("server-signin-plex.png", "Signing in to Plex with a token instead of a password.", 3.6);
 Steps([
@@ -377,7 +377,31 @@ Bullets([
   "**+ Playlist** adds the selected track, or all the tracks of the selected playlist, to the playlist; **Add all** adds every track listed. They stay there as links, so a saved playlist plays them another day.",
   "Each track takes a second or two to start while yt-dlp finds its audio. After that the seek bar and the speed work as for a file, and live streams play live.",
 ]);
-P("The app only plays what anyone can play in a browser. It doesn't sign in to the sites or download anything to keep.");
+P("The app only plays what anyone can play in a browser. It doesn't sign in to the sites. To keep a track for when you're offline, download it (chapter 13).");
+
+H1("Downloads: music without the internet");
+P("Tracks from your music server, a station's song list or the Web tab can be saved to a folder on your computer. They then play from there, with no internet needed, and they are listed in the Library tab under **Downloads**.");
+H2("Downloading");
+Steps([
+  "Add the tracks to the playlist: **+ Playlist** or **Add all** in the Library, Web or Radio tab.",
+  "Select them in the playlist (Ctrl-click or Shift-click selects several) and press **Download** under the playlist, or right-click and choose **Download**. **Download all** saves the whole playlist.",
+  "Each row shows how it's going: **↓** waiting, **↓42%** downloading, **✓** saved, **✗** failed (point at it to see why). The status line says when each one is done.",
+]);
+P("Two tracks download at a time; the rest wait their turn. A track that's already saved isn't downloaded again.");
+H2("What is saved");
+Bullets([
+  "A track on a music server is saved exactly as the server keeps it: a FLAC stays FLAC, an MP3 stays MP3.",
+  "A track from YouTube, SoundCloud and the like is saved as yt-dlp's best audio, not converted (usually Opus or AAC), with its title and artist written into the file when ffmpeg is installed.",
+  "Files are named **Artist/Album/01 Artist - Title** (or **Artist/Artist - Title** without an album), so other players and file managers find them too. For a web track with no artist, an \"Artist - Title\" name is split, or the channel is used as the artist.",
+  "Radio stations can't be downloaded: a live stream has no end. Files already on your computer don't need to be.",
+]);
+H2("Playing them offline");
+P("Once a track is downloaded, the app plays the saved file whenever you play that track, from the playlist or from the server's or Web tab's lists, even while you're online. The status line says so.");
+P("The Library tab's dropdown always lists **Downloads** first. It browses like a server, by **Artists**, **Albums** and **All tracks**, but reads only the folder, so it works with no network at all. Music you copy into the folder yourself is listed too, from its folder and file names.");
+Img("downloads.png", "The Library tab's Downloads: an album from the server, and two tracks from the web.", 3.9);
+H2("The downloads folder");
+P("Downloads go to **Music/AVAOmarchyAMP** in your home folder. To choose another, pick **Downloads** in the Library tab and press **Folder…**, or right-click the playlist and choose **Downloads folder…**. What's already downloaded stays where it is; the Library then shows the new folder.");
+Note("The folder holds a small index, `.avaomarchyamp-downloads.json`, which remembers which track each file came from. No passwords or sign-in tokens are written in it. Delete a file to remove a download; delete the whole folder to remove them all.");
 
 H1("Themes");
 P("The **Theme** button at the bottom right opens a picker with every theme drawn in its own colours. Click one to try it on the whole app at once; **OK** (or a double-click) keeps it, and **Cancel** (or Escape) puts back the one you had. T steps to the next theme without the picker.");
@@ -439,7 +463,7 @@ TableOf(["Action", "Result"], [
 
 H1("Settings and the command line");
 H2("What it remembers");
-P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations, your music servers, the Web tab's site and which plugins are on (with their settings) are saved a second after you change them, and when the app closes, in `settings.json`:");
+P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations, your music servers, the downloads folder, the Web tab's site and which plugins are on (with their settings) are saved a second after you change them, and when the app closes, in `settings.json`:");
 TableOf(["System", "Folder"], [
   ["Linux and macOS", "`~/.config/AVAOmarchyAMP`"],
   ["Windows", "`%APPDATA%\\AVAOmarchyAMP`"],
@@ -473,8 +497,10 @@ TableOf(["Command", "What it does"], [
   ["`theme Nord`, `theme next`, `theme list`", "Choose a theme, or list them."],
   ["`vis NAME`, `vis next`, `vis list`", "The visualizer: `bars`, `scope`, `mirror`, `columns`, `flame`, `matrix`, `retro`, `pulse`, `heartbeat`, `fireworks`, `nightrider` or `off`."],
   ["`queue PATHS…`, `open PATHS…`", "Add files, folders or addresses to the playlist; `open` also plays the first now."],
-  ["`clear`, `playlist`", "Empty the playlist, or list it with the playing track marked."],
-  ["`plugins` …", "List, turn on, set up and run plugins (chapter 16)."],
+  ["`clear`, `playlist`", "Empty the playlist, or list it with the playing track (and downloaded ones) marked."],
+  ["`download [N…]`, `download all`", "Download the playlist's tracks N…, all of them, or with nothing the playing one (chapter 13)."],
+  ["`download folder [PATH]`", "Where downloads go, or set it."],
+  ["`plugins` …", "List, turn on, set up and run plugins (chapter 17)."],
   ["`help`, `version`", "The list of commands, or the version."],
 ], [3800, 5560]);
 P("Add `--json` to any command for the player's answer as JSON, for scripts. The program ends with 0 when it's done, 1 when the player refuses (the reason is printed), 2 for a mistake in the command, and 3 when no player is running.");
@@ -485,7 +511,7 @@ Note("The player listens on `player.sock` beside `settings.json`, which only you
 H1("Plugins");
 P("Plugins are small programs that react to what the player does. One can show a message when a track starts, scrobble what you play to ListenBrainz, post each track to a web address, or fade the music out on a sleep timer. They are written in Lua, or are cliamp\u2019s WebAssembly plugins, which run here unchanged. Five examples come with the app, in its `plugins` folder; anyone can write more.");
 H2("Turning one on");
-P("Plugins live in a `plugins` folder beside `settings.json` (chapter 15), one folder each, or for cliamp\u2019s plugins one `.wasm` file each. Copy a plugin there, then press **Plugins** (bottom right, beside Theme).");
+P("Plugins live in a `plugins` folder beside `settings.json` (chapter 16), one folder each, or for cliamp\u2019s plugins one `.wasm` file each. Copy a plugin there, then press **Plugins** (bottom right, beside Theme).");
 Img("plugins.png", "The Plugins dialog: Hello and ListenBrainz are on, and ListenBrainz's token is filled in.", 5.2);
 Bullets([
   "**The list** shows each plugin and whether it is running. Tick one to turn it on, untick it to turn it off.",
@@ -496,7 +522,7 @@ P("A setting is saved when you leave its box or press Enter; the plugin restarts
 H2("What a plugin may do");
 P("Every plugin can see what's playing, show messages in the bottom bar, keep its own notes and use timers. Anything more must be asked for in its `plugin.json`, and is shown in the dialog before you turn it on:");
 TableOf(["Permission", "Lets it"], [
-  ["`control`", "Play, pause, skip, change the volume, the playlist and the other settings, as the commands in chapter 15 do."],
+  ["`control`", "Play, pause, skip, change the volume, the playlist and the other settings, as the commands in chapter 16 do."],
   ["`http`", "Use the internet: send to and read from web addresses."],
   ["`notify`", "Show desktop notifications."],
 ], [2400, 6960]);
