@@ -14,6 +14,11 @@ AVAOmarchyAMP is MIT-licensed (see LICENSE). It uses or ships with the following
 | [MoonSharp](https://www.moonsharp.org) 2.0 | Lua interpreter for plugins | BSD 3-Clause, © 2014-2016 Marco Mastropaolo (parts based on KopiLua, © 2012 LoDC); full text in `licenses/MoonSharp-LICENSE.txt` (`docs/licenses` in the source) |
 | [WACS](https://github.com/kelnishi/WACS) 0.18 | WebAssembly interpreter for plugins | Apache-2.0, © 2024 Kelvin N. Nishikawa; full text in `licenses/WACS-LICENSE.txt` (`docs/licenses` in the source) |
 
+The Nightrider visualizer (`Nightrider.cs`) is adapted from
+[cliamp-plugin-nightrider](https://github.com/HANCORE-linux/cliamp-plugin-nightrider), a Lua
+visualizer for cliamp, MIT License, Copyright (c) 2026 HANCORE: its layout, colours, idle sweep and
+tuning values, redrawn in pixels instead of terminal text.
+
 The plugin examples in `plugins/` are part of AVAOmarchyAMP (MIT). `listenbrainz` talks to
 ListenBrainz (listenbrainz.org) only when you turn it on and give it your token.
 

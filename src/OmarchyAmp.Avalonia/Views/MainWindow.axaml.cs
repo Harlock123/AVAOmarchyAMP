@@ -296,7 +296,32 @@ public sealed partial class MainWindow : Window
 
     private void OnTimePressed(object? sender, PointerPressedEventArgs e) => Vm?.ToggleTimeModeCommand.Execute(null);
 
-    private void OnVisualizerPressed(object? sender, PointerPressedEventArgs e) => Vm?.CycleVisualizerCommand.Execute(null);
+    private void OnVisualizerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (Vm is not { } vm || sender is not Control anchor) return;
+        if (!e.GetCurrentPoint(anchor).Properties.IsRightButtonPressed)
+        {
+            vm.CycleVisualizerCommand.Execute(null);
+            return;
+        }
+        // Right-click: every visualizer, the current one ticked.
+        e.Handled = true;
+        var menu = new ContextMenu
+        {
+            ItemsSource = Enum.GetValues<OmarchyAmp.Avalonia.Controls.VisualizerMode>().Select(mode =>
+            {
+                var item = new MenuItem
+                {
+                    Header = $"{mode}  \u00b7  {OmarchyAmp.Avalonia.Controls.VisualizerModes.Describe(mode)}",
+                    ToggleType = MenuItemToggleType.Radio,
+                    IsChecked = mode == vm.VisualizerMode,
+                };
+                item.Click += (_, _) => vm.ChooseVisualizer(mode);
+                return item;
+            }).ToList(),
+        };
+        menu.Open(anchor);
+    }
 
     private async void OnOpenFiles(object? sender, RoutedEventArgs e)
     {

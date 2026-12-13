@@ -37,7 +37,7 @@
                        FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="{DynamicResource AmpDim}" />
           </StackPanel>
           <Border Grid.Column="1" Background="{DynamicResource AmpBackground}" CornerRadius="3" Padding="4"
-                  Cursor="Hand" ToolTip.Tip="Click (or V): bars / scope / off" PointerPressed="OnVisualizerPressed">
+                  Cursor="Hand" ToolTip.Tip="Click (or V): the next visualizer. Right-click to choose one." PointerPressed="OnVisualizerPressed">
             <c:SpectrumView x:Name="Spectrum" Height="64" Mode="{Binding VisualizerMode}" />
           </Border>
         </Grid>

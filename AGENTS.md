@@ -20,7 +20,10 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 ## Layout
 
 - `src/OmarchyAmp.Core`: no UI, no audio device. `Playlist` (shuffle and repeat), `Fft`,
-  `SpectrumAnalyzer` (log bands, bar and peak motion), `Equalizer` (10 peaking biquads,
+  `SpectrumAnalyzer` (log bands, bar and peak motion), `Visuals` (the visualizers other
+  than bars and scope, drawing on an `ICanvas` in theme `Ink`s so they're testable: Mirror, Columns,
+  Flame, Matrix, Retro, Pulse, Heartbeat, Fireworks, and Nightrider on `Nightrider`'s grid, after
+  HANCORE's cliamp plugin, MIT, credited in the notices; `BeatDetector` for the beat-driven ones), `Equalizer` (10 peaking biquads,
   preamp, soft clip, and the response maths for the curve), `EqualizerPreset`, `TimeStretcher` (WSOLA speed change with pitch kept), `AppSettings` (JSON),
   `RadioStation` (cliamp's stations and the Omarchy anthem), `RadioDirectory` (cliamp's live list,
   each station's `/tracks` song list as `StationTrack`s, and Radio Browser search), the music servers
@@ -52,7 +55,9 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   the visualizer.
 - `src/OmarchyAmp.Avalonia`: the app (assembly `AVAOmarchyAMP`). `MainViewModel`
   (CommunityToolkit.Mvvm), `MainWindow` (keys, drag and drop, pickers, the 60 fps frame timer),
-  `SpectrumView` (custom-drawn visualizer),
+  `SpectrumView` (draws bars and scope itself, and the rest through an `ICanvas` adapter, clipped
+  to the strip; `VisualizerMode`'s order is the V cycle, so add a new one before `Off`, give it a
+  `Describe` line, a `Visualizer.Create` case, and its name in the gallery list in `build.sh`),
   `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `WebViewModel` (the Web tab, reusing `LibraryItem` rows), `Services/RemoteCommands` (carries out the CLI's commands on the view model, on the UI
   thread; `plugins` off it), `Services/PluginBridge` (the player side of plugins' host calls, and the
   view model's changes as plugin events), `PluginsViewModel` and `PluginsDialog` (the Plugins button), `Program` (a command line that is a command goes to `RemoteCli`; files while a player

@@ -134,7 +134,7 @@ P("Drop music on the window and it plays, with the clock, the track's details an
 Img("player.png", "AVAOmarchyAMP playing the third song of an album, in Omarchy's Tokyo Night theme.", 3.9);
 Bullets([
   "**Local files**: MP3, Ogg Vorbis and WAV are played by the app itself; FLAC, M4A/AAC, Opus, WMA and AIFF too when `ffmpeg` is installed.",
-  "**A visualizer** in sync with what you hear: spectrum bars with falling peaks, or an oscilloscope.",
+  "**A visualizer** in sync with what you hear: spectrum bars with falling peaks, an oscilloscope, and nine more, from fire and falling code to a synthwave grid, a heart monitor, fireworks and K.I.T.T.'s scanner.",
   "**An equalizer**: ten bands at Winamp's frequencies, a preamp, fifteen presets and a live response curve.",
   "**Speed and mono**: 0.25× to 2× with the pitch kept, and stereo folded to mono.",
   "**Internet radio**: cliamp's stations, the Omarchy anthem, tens of thousands of stations through Radio Browser, and your own; any stream or playlist address.",
@@ -214,14 +214,27 @@ TableOf(["Format", "Played by"], [
 Note("On Omarchy and most Linux systems ffmpeg is already installed. On Windows, `winget install ffmpeg`; on macOS, `brew install ffmpeg`.");
 
 H1("The visualizer");
-P("The visualizer shows the sound as you hear it. Click it, or press V, to switch between its three modes:");
+P("The visualizer shows the sound as you hear it. Click it, or press V, to step to the next one; right-click it to choose from the list. The one you pick is remembered.");
 Bullets([
   "**Bars**: 32 bands from the bass on the left to the treble on the right, each a column of LED segments in the theme's green, then amber, then red as it gets louder, with a cap that marks the peak and falls slowly.",
   "**Scope**: the waveform itself, like an oscilloscope.",
   "**Off**: nothing, for a quieter window.",
 ]);
 Img("scope.png", "The visualizer as a scope.", 3.9);
-P("The bars and scope are drawn from the frames leaving the speakers, a quarter of a second behind the decoder, so they move with the music. They follow the equalizer, speed and mono too: what you see has been through them.");
+P("Nine more draw the music in other ways. Several, like cliamp's, have their own motion: the fire rises and cools, the code keeps falling, and the beat (a jump in the bass) sets off a ring, a heartbeat or a firework.");
+TableOf(["Visualizer", "What it shows"], [
+  ["**Mirror**", "The bars mirrored above and below the centre line."],
+  ["**Columns**", "Many thin columns, smoothly between the bands, each with a peak that hangs and then falls."],
+  ["**Flame**", "Fire: each column's band feeds the flames, which rise, spread and cool."],
+  ["**Matrix**", "Falling code, more and faster where the music is loud, a trickle when it's quiet."],
+  ["**Retro**", "Synthwave: a striped sun swelling with the bass, the spectrum as mountains, and a grid rolling towards you faster as the music gets busier."],
+  ["**Pulse**", "A disc breathing with the bass, spokes for the spectrum, and a ring sent out on every beat."],
+  ["**Heartbeat**", "A heart monitor: the trace sweeps across, flat in silence, with a heartbeat for every beat of the music."],
+  ["**Fireworks**", "A burst on every beat, its sparks falling and fading."],
+  ["**Nightrider**", "K.I.T.T.'s scanner: bars bloom from the centre, red cooling to amber, green and white at the edges, and a glow sweeps from side to side when the music stops. It is after HANCORE\u2019s nightrider plugin for cliamp."],
+], [1900, 7460]);
+Img("visualizers.png", "The other visualizers, playing the same song.", 6.2);
+P("Every visualizer is drawn from the frames leaving the speakers, a quarter of a second behind the decoder, so they move with the music. They follow the equalizer, speed and mono too: what you see has been through them.");
 
 H1("The equalizer");
 P("Press **EQ** (or E) to show the equalizer under the player.");
@@ -395,7 +408,7 @@ TableOf(["Key", "Action"], [
   ["R", "Repeat: off, all, one."],
   ["M", "Mono on or off."],
   ["[ / ] / \\", "Slower, faster, back to 1×."],
-  ["V", "Visualizer: bars, scope, off."],
+  ["V", "The next visualizer (right-click it to choose)."],
   ["T", "Next theme."],
   ["E / Shift+E", "Show or hide the equalizer / next preset."],
   ["Enter", "Play the selected track, station or song."],
@@ -417,7 +430,7 @@ TableOf(["Action", "Result"], [
   ["Double-click a track, station or song", "Play it."],
   ["Double-click an artist, album or playlist", "Open it (the Library and Web tabs)."],
   ["Click the clock", "Time played or time left."],
-  ["Click the visualizer", "Bars, scope, off."],
+  ["Click the visualizer", "The next visualizer; right-click for the list."],
   ["Double-click an equalizer slider", "Put it back to 0."],
   ["Mouse wheel over the speed", "Change it by 0.05."],
   ["Click the speed", "Back to 1×."],
@@ -458,7 +471,7 @@ TableOf(["Command", "What it does"], [
   ["`repeat` [off, all, one, cycle]", "Repeat; with nothing, the next setting."],
   ["`eq Rock`, `eq off`, `eq list`", "Choose an equalizer preset, switch it off or on, or list the presets."],
   ["`theme Nord`, `theme next`, `theme list`", "Choose a theme, or list them."],
-  ["`vis bars`, `vis scope`, `vis off`, `vis next`", "The visualizer."],
+  ["`vis NAME`, `vis next`, `vis list`", "The visualizer: `bars`, `scope`, `mirror`, `columns`, `flame`, `matrix`, `retro`, `pulse`, `heartbeat`, `fireworks`, `nightrider` or `off`."],
   ["`queue PATHS…`, `open PATHS…`", "Add files, folders or addresses to the playlist; `open` also plays the first now."],
   ["`clear`, `playlist`", "Empty the playlist, or list it with the playing track marked."],
   ["`plugins` …", "List, turn on, set up and run plugins (chapter 16)."],

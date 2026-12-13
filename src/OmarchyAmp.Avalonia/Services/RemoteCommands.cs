@@ -200,9 +200,14 @@ public sealed class RemoteCommands(MainViewModel vm)
                 }
                 break;
             case "vis":
+                if (args.Count > 0 && args[0].Equals("list", StringComparison.OrdinalIgnoreCase))
+                {
+                    items = List(Enum.GetNames<VisualizerMode>().Select(n => n.ToLowerInvariant()));
+                    break;
+                }
                 if (args.Count > 0)
                     vm.VisualizerMode = args[0].Equals("next", StringComparison.OrdinalIgnoreCase)
-                        ? vm.VisualizerMode switch { VisualizerMode.Bars => VisualizerMode.Scope, VisualizerMode.Scope => VisualizerMode.Off, _ => VisualizerMode.Bars }
+                        ? VisualizerModes.Next(vm.VisualizerMode)
                         : Enum.Parse<VisualizerMode>(RemoteArgs.Choose(args[0], Enum.GetNames<VisualizerMode>(), "visualizer"));
                 message = $"Visualizer: {vm.VisualizerMode.ToString().ToLowerInvariant()}";
                 break;

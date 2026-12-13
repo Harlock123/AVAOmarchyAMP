@@ -49,7 +49,9 @@ public static class RemoteCli
           mono [on|off|toggle]
           eq [PRESET|on|off|list]
           theme [NAME|next|list]
-          vis [bars|scope|off|next]
+          vis [NAME|next|list]  Visualizer: bars, scope, mirror, columns, flame,
+                                matrix, retro, pulse, heartbeat, fireworks,
+                                nightrider or off
           queue PATH|URL...     Add to the playlist
           open PATH|URL...      Add to the playlist and play the first now
           clear                 Empty the playlist

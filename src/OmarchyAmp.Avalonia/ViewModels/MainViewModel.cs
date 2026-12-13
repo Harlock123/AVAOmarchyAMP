@@ -492,8 +492,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Repeat = _playlist.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
 
     [RelayCommand]
-    private void CycleVisualizer() =>
-        VisualizerMode = VisualizerMode switch { VisualizerMode.Bars => VisualizerMode.Scope, VisualizerMode.Scope => VisualizerMode.Off, _ => VisualizerMode.Bars };
+    private void CycleVisualizer() => ChooseVisualizer(VisualizerModes.Next(VisualizerMode));
+
+    /// <summary>Switches the visualizer and says which it is now (there are a dozen to step through).</summary>
+    public void ChooseVisualizer(VisualizerMode mode)
+    {
+        VisualizerMode = mode;
+        Status = $"Visualizer: {mode} \u2014 {VisualizerModes.Describe(mode)}";
+    }
 
     [RelayCommand]
     private void ToggleTimeMode() => ShowRemaining = !ShowRemaining;

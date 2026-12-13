@@ -209,6 +209,12 @@ public sealed class RemoteTests
         Assert.Equal("Equalizer: off", Run("eq", "off").Message);
         Assert.Equal("Theme: Nord", Run("theme", "nord").Message);
         Assert.Equal("Visualizer: scope", Run("vis", "next").Message);
+        Assert.Equal("Visualizer: mirror", Run("vis", "next").Message);
+        Assert.Equal("Visualizer: nightrider", Run("vis", "Nightrider").Message);
+        Assert.Equal("Visualizer: off", Run("vis", "next").Message);
+        Assert.Equal("Visualizer: bars", Run("vis", "next").Message); // round again
+        Assert.Equal(12, Run("vis", "list").Items!.Count);
+        Assert.Equal("Visualizer: retro", Run("vis", "retro").Message);
         Assert.Contains("Flat", Run("eq", "list").Items!.Select(i => i!.ToString()));
 
         var state = Run("status").State!;

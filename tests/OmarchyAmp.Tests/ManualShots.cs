@@ -90,6 +90,13 @@ public sealed class ManualShots
             vm.VisualizerMode = VisualizerMode.Scope;
             Run(w, 0.5);
             Shot(w, dir, "scope");
+            // Every other visualizer, for the guide's gallery (build.sh cuts out the strip).
+            foreach (var mode in Enum.GetValues<VisualizerMode>().Except([VisualizerMode.Bars, VisualizerMode.Scope, VisualizerMode.Off]))
+            {
+                vm.VisualizerMode = mode;
+                Run(w, 1.5);
+                Shot(w, dir, "vis-" + mode.ToString().ToLowerInvariant());
+            }
             vm.VisualizerMode = VisualizerMode.Bars;
 
             // The equalizer, on the Rock preset.

@@ -13,9 +13,11 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 
 - **Local playback**: MP3, Ogg Vorbis and WAV are decoded in managed code. FLAC, M4A/AAC, Opus,
   WMA and AIFF are decoded by `ffmpeg`, if it's installed.
-- **Visualizer**: a 32-band spectrum analyzer with LED segments and falling peak caps, or an
-  oscilloscope. It's kept in sync with what you hear, not with what was decoded. Click it (or
-  press **V**) to switch between bars, scope and off.
+- **Visualizers**: a 32-band spectrum analyzer with LED segments and falling peak caps, an
+  oscilloscope, and nine more in the spirit of cliamp's: Mirror, Columns, Flame, Matrix, Retro
+  (synthwave), Pulse, Heartbeat, Fireworks and Nightrider (K.I.T.T.'s scanner). They're kept in
+  sync with what you hear, not with what was decoded. Click it (or press **V**) for the next one,
+  or right-click to choose.
 - **Equalizer**: 10 bands at Winamp's centres (60 Hz to 16 kHz, ±12 dB), a preamp, 15 presets
   (Rock, Pop, Jazz, Classical, Bass Boost and more) and a live response curve. Edits take effect
   within about a quarter of a second, and a soft clipper keeps big boosts from cracking. Press
@@ -84,7 +86,7 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 | S / R | Shuffle / cycle repeat |
 | M | Mono on / off |
 | [ / ] / \\ | Slower / faster / back to 1× |
-| V | Visualizer: bars, scope, off |
+| V | Next visualizer (right-click it to choose) |
 | T | Next theme |
 | E / Shift+E | Show or hide the equalizer / next EQ preset |
 | Enter, double-click | Play the selected track |
