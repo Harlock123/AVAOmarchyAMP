@@ -12,7 +12,7 @@
     <StackPanel Spacing="2">
       <TextBlock Text="Plugins" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AmpBright}" />
       <TextBlock FontSize="11" Foreground="{DynamicResource AmpDim}" TextWrapping="Wrap"
-                 Text="Lua scripts that react to what's playing. Each is a folder in the plugins folder; turning one on approves it as it is now, with the permissions it asks for. If its files change, it waits to be turned on again." />
+                 Text="Lua scripts and cliamp's WebAssembly plugins that react to what's playing, in the plugins folder; turning one on approves it as it is now, with the permissions it asks for. If its files change, it waits to be turned on again." />
     </StackPanel>
 
     <Grid Grid.Row="1" ColumnDefinitions="210,*" ColumnSpacing="12">

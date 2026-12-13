@@ -33,8 +33,10 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `RemoteArgs` for on/off, volumes, times and speeds, `RemoteStatus` text) and `RemoteCli` (argv to
   a request, printing, exit codes), `Plugins/` (`PluginManifest` reads and checks `plugin.json` and
   fingerprints the files, `PluginHost` finds, approves, starts and stops plugins and answers their
-  named host calls with JSON, `PluginRuntime` is what a runtime implements, and `LuaPlugin` runs one
-  in MoonSharp with the `amp` prelude), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
+  named host calls with JSON, `PluginRuntime` is what a runtime implements, `LuaPlugin` runs one
+  in MoonSharp with the `amp` prelude, `WasmPlugin` runs a cliamp ABI 1 module in WACS with its own
+  deny-by-default WASI preview 1, and `CliampAbi` translates cliamp's host calls and events to and
+  from the host's), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
   `colors.toml`), `TimeText`.
 - `src/OmarchyAmp.Audio`: `IPlayer` and `OpenAlPlayer` (OpenAL Soft streaming), `NullPlayer` (no
   device), and the decoders behind `IAudioDecoder`: WAV, MP3 (NLayer), Vorbis (NVorbis), and
@@ -63,9 +65,11 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `FakeMusicServers` are in-memory Navidrome, Jellyfin and Plex APIs, used by `MediaServerTests`
   and the Library pictures. `FakeYtDlp` answers yt-dlp's `-J` calls with made-up JSON in its real
   shape, for `YtDlpTests` and the Web pictures.
-- `plugins/`: example plugins (hello, sleep-timer, listenbrainz, webhook) and `plugins/README.md`, the
-  plugin author's reference. `PluginTests` runs each example, so keep them and the reference in step
-  with the `amp` prelude.
+- `plugins/`: example plugins (hello, sleep-timer, listenbrainz, webhook, and wasm-hello in
+  hand-written WebAssembly text) and `plugins/README.md`, the plugin author's reference.
+  `PluginTests` and `WasmPluginTests` run each example, so keep them and the reference in step
+  with the `amp` prelude and `CliampAbi`. `WasmPluginTests` builds its guest from WAT (WACS writes
+  the binary) and appends the `cliamp` custom section.
 - `docs/manual`: the user guide. `build.sh` takes the pictures, then `build.js` (docx) writes the
   Word file and LibreOffice the PDF. When a feature changes, update `build.js` and rebuild.
 
@@ -125,12 +129,20 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - **Plugin security.** The Lua sandbox is `Preset_SoftSandbox` without `LoadMethods`: no `io`,
   `os.execute`, `load`, `require` or `dofile`. Everything else goes through named host calls in
   `PluginHost.Call`; check the permission (`Need`) in any new call that acts on the player, the
-  network or the desktop. Approval stores the SHA-256 fingerprint of `plugin.json` and every `.lua`
-  file; any change sets `NeedsApproval`. A host call must turn every failure into a Lua error (a
+  network or the desktop. Approval stores the SHA-256 fingerprint of `plugin.json` and every `.lua`,
+  `.wasm` and `.wat` file (or of the lone `.wasm`); any change sets `NeedsApproval`. A host call must turn every failure into a Lua error (a
   command must always complete its task), or a CLI caller waits forever. Parse JSON numbers from
   the text (`PluginHost.AsDouble`): a node backed by a `long` throws on `GetValue<double>`.
-- **New runtimes** (Wasm is next) implement `PluginRuntime` and are chosen by the manifest's
-  `runtime`; the host calls and events stay the same.
+- **Runtimes** implement `PluginRuntime` and are chosen by the manifest's `runtime` (a folder) or
+  by being a `.wasm` file; the host calls and events stay the same underneath.
+- **Wasm plugins speak cliamp's ABI 1 exactly**, so cliamp's plugins run unchanged: keep message
+  shapes (volume in dB, relative seek, `Off/All/One`, int durations) in `CliampAbi`, not in the host.
+  WACS can't be interrupted, so the time limit is gas (`WasmPlugin.HandlerGas`, `CommandGas`,
+  `StartGas`; per call, and gas exhaustion arrives wrapped in `TargetInvocationException`). A trap
+  drops the instance and the next call makes a fresh one. Refuse imports other than `cliamp.*` and
+  WASI preview 1 functions, start sections, and memory over 1024 pages (the max is clamped). WASI
+  stays deny by default: no preopens, no args or environment, no sockets. cliamp permissions this
+  player lacks are allowed in the manifest but listed as `NotOffered`, and their calls fail.
 - **Short windows scroll.** Hyprland tiles windows small. `MainWindow.FitLayout` keeps the layout
   grid at least tall enough for the player, the EQ, the playlist (160 px) or radio, library and web tabs (300 px) and
   the bottom bar, and lets

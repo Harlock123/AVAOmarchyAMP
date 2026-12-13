@@ -9,5 +9,7 @@
   <ItemGroup>
     <!-- Lua plugins: Lua 5.2 in managed code, so no native library per platform. -->
     <PackageReference Include="MoonSharp" />
+    <!-- WebAssembly plugins (cliamp's ABI 1): a WebAssembly interpreter in managed code, for the same reason. -->
+    <PackageReference Include="WACS" />
   </ItemGroup>
 </Project>

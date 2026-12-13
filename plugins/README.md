@@ -1,8 +1,9 @@
 # Plugins
 
-AVAOmarchyAMP runs plugins written in Lua (5.2, through MoonSharp, so nothing native to install).
+AVAOmarchyAMP runs plugins written in Lua (5.2, through MoonSharp) and WebAssembly plugins built for
+cliamp (its plugin ABI 1, through WACS), both in managed code, so there's nothing native to install.
 A plugin reacts to what the player does: it can show messages, keep notes, call web services
-and, if you allow it, control the player. The four folders here are examples:
+and, if you allow it, control the player. The five folders here are examples:
 
 | Plugin | Permissions | What it does |
 |---|---|---|
@@ -10,6 +11,7 @@ and, if you allow it, control the player. The four folders here are examples:
 | `sleep-timer` | control | `plugins call sleep-timer start 30`: fades out and stops after 30 minutes. |
 | `listenbrainz` | http | Scrobbles to ListenBrainz (needs your user token in its settings). |
 | `webhook` | http | Posts each new track as JSON to an address you choose. |
+| `wasm-hello` | none | Hello in WebAssembly, written by hand in cliamp's ABI (see [WebAssembly](#webassembly-cliamps-plugins)). |
 
 ## Installing one
 
@@ -47,7 +49,7 @@ A plugin is a folder whose name is its id (lower case letters, digits, `-` and `
 `notify` (desktop notifications). Everything else needs none. `fields` are settings the user fills
 in, in the Plugins dialog or with `AVAOmarchyAMP plugins set ID KEY VALUE`; a secret field shows
 as dots. Changing a setting restarts the plugin. `main` names another Lua file to start from, and
-`runtime` is `"lua"` (other runtimes may come later).
+`runtime` is `"lua"` (the default) or `"wasm"` (below).
 
 ```lua
 amp.on("track.change", function(track)
@@ -75,7 +77,7 @@ error with its line number.
 | `track.scrobble` | a track, plus `played_secs`: half of it, or 4 minutes, has been heard (tracks over 30 s; not radio) |
 | `playback.state` | `{status, position, duration, track, stream_title}` on every change, and each second while playing; `status` is `playing`, `paused`, `starting` or `stopped` |
 | `playback.stop` | `{}`: Stop was pressed |
-| `queue.end` | `{}`: the playlist ran out |
+| `queue.end` | the track that finished, when the playlist ran out (`{}` if none) |
 | `stream.title` | `{title, station}`: a station's "now playing" changed |
 | `player.volume` | `{volume}` (0 to 100) |
 | `player.mode` | `{shuffle, repeat, mono}`; `repeat` is `off`, `all` or `one` |
@@ -98,7 +100,7 @@ is missing when there's no dash). `duration` is in seconds and missing for radio
 | `amp.log(...)`, `amp.warn(...)`, `amp.error(...)` | write to its log; `print` logs too |
 | `amp.config` | its settings, every field a string (`""` when unset) |
 | `amp.store.get(key)`, `.set(key, value)`, `.delete(key)` | values kept between runs (anything JSON can hold; 1 MB in all) |
-| `amp.after(seconds, fn)`, `amp.every(seconds, fn)` | timers (at most 32; `every` at least 0.25 s apart); both return an id |
+| `amp.after(seconds, fn)`, `amp.every(seconds, fn)` | timers (at most 64, at least 0.05 s); both return an id |
 | `amp.cancel(id)` | stop a timer |
 | `amp.time()` | the time, in milliseconds since 1970 (UTC) |
 | `amp.json.encode(value)`, `amp.json.decode(text)` | JSON; a table with keys 1..n is a list |
@@ -133,3 +135,58 @@ if not ok then amp.warn(answer) end
 - Web responses are cut off at 4 MB; only http and https addresses work.
 - Its stored values are in `plugin-data/<id>.json` next to `settings.json`, and the log (all
   plugins) in `plugins.log` there.
+
+## WebAssembly: cliamp's plugins
+
+cliamp's plugins are WebAssembly modules, and AVAOmarchyAMP runs them as they are: copy the
+`.wasm` file (named for its id, such as `discord-rpc.wasm`) into the plugins folder, reload, and
+turn it on. The manifest is inside the module (a custom section named `cliamp`), and lists its
+permissions as cliamp's do. AVAOmarchyAMP has `control`, `http` and `notify`; a plugin that also
+asks for others (`keymap`, `ui`, `fs`, `exec`…) still runs, and the Plugins dialog says which of
+its parts won't work. Visualizer and provider plugins aren't supported.
+
+To write one, use cliamp's SDK (Go or Rust) and its build tool, and follow cliamp's plugin
+documentation: the events, host calls and limits are the same. In short, the module exports
+`memory`, `_initialize`, `cliamp_alloc(size) -> ptr` and `cliamp_handle(size) -> ptr << 32 | len`,
+and imports `cliamp.call` and `cliamp.read` for host calls. Every message is JSON:
+`{"method", "params"}` in, `{"result"}` or `{"error"}` back. Events arrive as their name (only the
+ones listed in the manifest's `events`), commands as `command.<name>` with the arguments as a list,
+timers as `timer` with `{"id"}`.
+
+`wasm-hello` is the same ABI written by hand in WebAssembly text, so you can read it without
+installing a compiler. For a folder plugin like it, `plugin.json` says `"runtime": "wasm"`, gives
+the manifest fields, and names the module in `main` (a `.wasm`, or a `.wat` as here).
+
+### What works
+
+| cliamp call | Here |
+|---|---|
+| `player.get`, `track.get`, `queue.get`, `queue.list` | in cliamp's shape (volume in dB, `status` playing/paused/stopped, `repeat` Off/All/One) |
+| `player.next`, `prev`, `play_pause`, `stop`, `toggle_mono` | yes (`control`) |
+| `player.set_volume {db}`, `seek {seconds}` (relative), `set_speed {ratio}`, `set_eq_preset {name}` | yes (`control`) |
+| `queue.add {path or track}`, `queue.jump {index}` | yes (`control`) |
+| `player.set_eq_band`, `set_stream_title`, `queue.remove`, `queue.move`, `ipc.*`, `audio.get` (null) | not here: an error the plugin can handle |
+| `ui.message`, `log`, `config`, `time`, `sleep` (≤10 s), `timer.after`, `timer.every`, `timer.cancel` | yes |
+| `store.get`, `set`, `delete`, `keys`, `clear` | yes |
+| `http.get`, `http.post`, `http.request` (`json` or `body`; `binary` returns the body as base64) | yes (`http`) |
+| `notify {title, body}` | yes (`notify`) |
+| `crypto.md5`, `sha256`, `hmac_sha256` | yes |
+
+Events are cliamp's: `app.start`, `app.quit`, `track.change`, `track.scrobble`, `playback.state`,
+`playback.stop`, `queue.change`, `queue.end`, `player.volume` (`{db}`), `player.mode`
+(`{shuffle, repeat}`), and this player's `stream.title`. A track is
+`{title, artist, album, path, duration (whole seconds), stream, live, track_number}`.
+
+### Limits
+
+- The module may import only `cliamp.call`, `cliamp.read` and WASI preview 1. WASI has no
+  files, directories, sockets, arguments or environment; stdin is empty; what it prints goes to
+  its log. Clocks, random numbers and sleeping work.
+- 8 MB per module, 64 MB of memory, 8 MB per message, 256 queued events.
+- WebAssembly can't be interrupted here, so time is counted in instructions: about 5 seconds' work
+  for a handler or timer, 30 seconds' for a command (waiting in host calls is free). Going over
+  stops the plugin until it's reloaded.
+- A crash (a trap, or the module exiting) discards that instance; the next event starts a fresh
+  one, as cliamp does. Five crashes in a row stop it.
+- Approval covers the `.wasm` file (or the folder's `plugin.json` and modules): a new build waits
+  to be approved again.

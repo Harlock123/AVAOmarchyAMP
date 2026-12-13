@@ -12,6 +12,7 @@ AVAOmarchyAMP is MIT-licensed (see LICENSE). It uses or ships with the following
 | [NVorbis](https://github.com/NVorbis/NVorbis) | Ogg Vorbis decoding | MIT |
 | [Inter](https://rsms.me/inter/) (via Avalonia.Fonts.Inter) | UI font | SIL OFL 1.1 |
 | [MoonSharp](https://www.moonsharp.org) 2.0 | Lua interpreter for plugins | BSD 3-Clause, © 2014-2016 Marco Mastropaolo (parts based on KopiLua, © 2012 LoDC); full text in `licenses/MoonSharp-LICENSE.txt` (`docs/licenses` in the source) |
+| [WACS](https://github.com/kelnishi/WACS) 0.18 | WebAssembly interpreter for plugins | Apache-2.0, © 2024 Kelvin N. Nishikawa; full text in `licenses/WACS-LICENSE.txt` (`docs/licenses` in the source) |
 
 The plugin examples in `plugins/` are part of AVAOmarchyAMP (MIT). `listenbrainz` talks to
 ListenBrainz (listenbrainz.org) only when you turn it on and give it your token.
@@ -31,4 +32,5 @@ addresses listed below):
   Its data is public domain.
 
 The design is inspired by [cliamp](https://github.com/bjarneo/cliamp), © Bjarne Øverli, MIT
-License. No cliamp code is included.
+License. No cliamp code is included; its WebAssembly plugin interface (ABI 1) is implemented from
+its documentation so its plugins run here.

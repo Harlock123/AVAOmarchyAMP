@@ -117,7 +117,9 @@ public sealed class PluginTests : IDisposable
         Assert.Contains("“exec” permission", Assert.Throws<PluginException>(() => PluginManifest.Load(Write("greedy", "", """{"permissions": ["exec"]}"""))).Message);
         Assert.Contains("says its id is", Assert.Throws<PluginException>(() => PluginManifest.Load(Write("named", "", """{"id": "other"}"""))).Message);
         Assert.Contains("isn't valid JSON", Assert.Throws<PluginException>(() => PluginManifest.Load(Write("broken", "", "{"))).Message);
-        Assert.Contains("only Lua", Assert.Throws<PluginException>(() => PluginManifest.Load(Write("wasm", "", """{"runtime": "wasm"}"""))).Message);
+        Assert.Contains("“python” plugins aren't supported", Assert.Throws<PluginException>(() => PluginManifest.Load(Write("py", "", """{"runtime": "python"}"""))).Message);
+        Assert.Contains("module wasm.wasm is missing", Assert.Throws<PluginException>(() => PluginManifest.Load(Write("wasm", "", """{"runtime": "wasm"}"""))).Message);
+        Assert.Contains("inside its folder", Assert.Throws<PluginException>(() => PluginManifest.Load(Write("escape", "", """{"main": "../escape-x/main.lua"}"""))).Message);
         var dir = Write("no-main", "");
         File.Delete(Path.Combine(dir, "main.lua"));
         Assert.Contains("main.lua is missing", Assert.Throws<PluginException>(() => PluginManifest.Load(dir)).Message);

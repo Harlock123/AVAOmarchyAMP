@@ -33,7 +33,7 @@ public sealed partial class PluginItem : ObservableObject
     public PluginInfo Info { get; }
     public string Id => Info.Id;
     public string Name => Info.Name;
-    public string Version => Info.Manifest?.Version is { Length: > 0 } v ? v : "";
+    public string Version => Info.Manifest is { } m ? (m.Version.Length > 0 ? $"{m.Version} · {m.RuntimeName}" : m.RuntimeName) : "";
     public string Description => Info.Manifest?.Description ?? "";
     public bool HasDescription => Description.Length > 0;
 
@@ -53,7 +53,7 @@ public sealed partial class PluginItem : ObservableObject
     /// <summary>"It may: control playback, … · use the internet", or that it needs nothing.</summary>
     public string PermissionsText => Info.Manifest is not { } m ? ""
         : m.Permissions.Count == 0 ? "Needs no permissions: it can read what's playing and show messages."
-        : "It may " + string.Join(", ", m.Permissions.Select(p => PluginManifest.KnownPermissions[p])) + ".";
+        : OmarchyAmp.Avalonia.Services.RemoteCommands.PermissionsText(m);
 
     public string CommandsText => Info.Commands.Count == 0 ? "" : $"Commands: AVAOmarchyAMP plugins call {Id} {string.Join(" | ", Info.Commands)}";
     public bool HasCommands => Info.Commands.Count > 0;

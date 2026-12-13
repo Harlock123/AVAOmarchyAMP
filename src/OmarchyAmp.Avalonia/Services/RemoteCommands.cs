@@ -43,8 +43,7 @@ public sealed class RemoteCommands(MainViewModel vm)
                 case "enable":
                 {
                     var info = host.Enable(Arg(1, "a plugin's id"));
-                    var can = info.Manifest!.Permissions.Select(p => PluginManifest.KnownPermissions[p]).ToList();
-                    var allowed = can.Count == 0 ? "It needs no permissions." : $"It may {string.Join(", ", can)}.";
+                    var allowed = PermissionsText(info.Manifest!);
                     return info.State == PluginState.Running
                         ? new RemoteResponse(true, $"Turned on {info.Name}. {allowed}")
                         : RemoteResponse.Error($"{info.Name} didn't start: {info.Problem}");
@@ -94,6 +93,16 @@ public sealed class RemoteCommands(MainViewModel vm)
         }
     }
 
+    /// <summary>"It may use the internet." and any cliamp permissions this player doesn't have.</summary>
+    public static string PermissionsText(PluginManifest m)
+    {
+        var can = m.Offered.Select(p => PluginManifest.KnownPermissions[p]).ToList();
+        var text = can.Count == 0 ? "It needs no permissions." : $"It may {string.Join(", ", can)}.";
+        if (m.NotOffered.Count > 0)
+            text += $" It also asks for {string.Join(", ", m.NotOffered)}, which this player doesn't have, so those parts of it won't work.";
+        return text;
+    }
+
     /// <summary>A plugin as <c>plugins list --json</c> shows it.</summary>
     public static JsonObject Describe(PluginInfo p)
     {
@@ -106,7 +115,9 @@ public sealed class RemoteCommands(MainViewModel vm)
         {
             if (m.Version.Length > 0) o["version"] = m.Version;
             if (m.Description.Length > 0) o["description"] = m.Description;
-            o["permissions"] = new JsonArray(m.Permissions.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+            o["runtime"] = m.Runtime;
+            o["permissions"] = new JsonArray(m.Offered.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+            if (m.NotOffered.Count > 0) o["unavailable"] = new JsonArray(m.NotOffered.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
         }
         if (p.Commands.Count > 0) o["commands"] = new JsonArray(p.Commands.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
         if (p.Problem is { } problem) o["problem"] = problem;
@@ -263,6 +274,7 @@ public sealed class RemoteCommands(MainViewModel vm)
             ["repeat"] = vm.Repeat.ToString().ToLowerInvariant(),
             ["mono"] = vm.Mono,
             ["eq"] = vm.Equalizer.Enabled ? vm.Equalizer.SelectedPreset : "off",
+            ["eq_bands"] = new JsonArray(vm.Equalizer.Bands.Select(b => (JsonNode?)(vm.Equalizer.Enabled ? Math.Round(b.GainDb, 1) : 0)).ToArray()),
             ["theme"] = vm.ThemeChoice,
             ["visualizer"] = vm.VisualizerMode.ToString().ToLowerInvariant(),
             ["tracks"] = vm.Tracks.Count,

@@ -132,7 +132,8 @@ public sealed class PluginBridge : IPluginPlayer, IDisposable
     {
         _played = 0;
         _scrobbled = false;
-        if (Track() is { } track) Raise("track.change", track);
+        _lastTrack = Track();
+        if (_lastTrack is { } track) Raise("track.change", (JsonObject)track.DeepClone());
         SendState();
     }
 
@@ -142,7 +143,10 @@ public sealed class PluginBridge : IPluginPlayer, IDisposable
         SendState();
     }
 
-    private void OnQueueEnded() => Raise("queue.end", []);
+    /// <summary>The playlist ran out: the payload is the track that finished (cliamp's shape), or empty.</summary>
+    private void OnQueueEnded() => Raise("queue.end", _lastTrack?.DeepClone() as JsonObject ?? []);
+
+    private JsonObject? _lastTrack;
 
     private void OnStreamTitle()
     {

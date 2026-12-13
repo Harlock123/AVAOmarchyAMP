@@ -32,7 +32,7 @@ public sealed record PluginInfo(string Id, PluginManifest? Manifest, PluginState
     public string Name => Manifest?.Name ?? Id;
 }
 
-/// <summary>A running plugin, whatever language it's written in (Lua today).</summary>
+/// <summary>A running plugin, whatever it's written in: Lua (<see cref="LuaPlugin"/>) or WebAssembly (<see cref="WasmPlugin"/>).</summary>
 public abstract class PluginRuntime : IDisposable
 {
     protected PluginRuntime(PluginManifest manifest) => Manifest = manifest;
@@ -92,9 +92,9 @@ public sealed class PluginHost : IDisposable
     private readonly object _data = new();
     private volatile PluginRuntime[] _live = [];
 
-    /// <param name="folder">Where plugins live, one folder each.</param>
+    /// <param name="folder">Where plugins live: a folder each, or a single .wasm file each.</param>
     /// <param name="dataFolder">Where their stores and the log are kept.</param>
-    /// <param name="create">Makes a runtime for a manifest (tests swap it); null for Lua.</param>
+    /// <param name="create">Makes a runtime for a manifest (tests swap it); null for Lua or WebAssembly, as the manifest says.</param>
     public PluginHost(string folder, string dataFolder, IEnumerable<PluginSetting> settings, IPluginPlayer player,
         HttpClient? http = null, Func<PluginManifest, PluginHost, PluginRuntime>? create = null)
     {
@@ -102,7 +102,7 @@ public sealed class PluginHost : IDisposable
         _dataFolder = dataFolder;
         _player = player;
         _http = http ?? new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        _create = create ?? ((m, h) => new LuaPlugin(m, h));
+        _create = create ?? ((m, h) => m.Runtime == PluginManifest.Wasm ? new WasmPlugin(m, h) : new LuaPlugin(m, h));
         _settings = settings.Where(s => s.Id.Length > 0).GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.Last());
     }
 
@@ -150,16 +150,28 @@ public sealed class PluginHost : IDisposable
             var found = new Dictionary<string, PluginManifest?>();
             var problems = new Dictionary<string, string>();
             if (Directory.Exists(_folder))
-                foreach (var dir in Directory.EnumerateDirectories(_folder).Where(d => !Path.GetFileName(d).StartsWith('.')))
+            {
+                // A folder each (Lua, or WebAssembly with a plugin.json), or a lone <id>.wasm as cliamp installs them.
+                var candidates = Directory.EnumerateDirectories(_folder).Where(d => !Path.GetFileName(d).StartsWith('.'))
+                    .Select(d => (Id: Path.GetFileName(d), Load: (Func<PluginManifest>)(() => PluginManifest.Load(d))))
+                    .Concat(Directory.EnumerateFiles(_folder, "*.wasm").Where(f => !Path.GetFileName(f).StartsWith('.'))
+                        .Select(f => (Id: Path.GetFileNameWithoutExtension(f), Load: (Func<PluginManifest>)(() => PluginManifest.LoadWasmFile(f)))));
+                foreach (var (id, load) in candidates)
                 {
-                    var id = Path.GetFileName(dir);
-                    try { found[id] = PluginManifest.Load(dir); }
+                    if (found.ContainsKey(id))
+                    {
+                        found[id] = null;
+                        problems[id] = $"There are two plugins called {id}: a folder and {id}.wasm. Remove one.";
+                        continue;
+                    }
+                    try { found[id] = load(); }
                     catch (Exception ex) when (ex is PluginException or IOException or UnauthorizedAccessException)
                     {
                         found[id] = null;
                         problems[id] = ex.Message;
                     }
                 }
+            }
             lock (_lock)
             {
                 _found.Clear();
@@ -344,7 +356,8 @@ public sealed class PluginHost : IDisposable
 
     /// <summary>
     /// One host call from a plugin. Plugins with no permissions may read the player, show
-    /// messages, log, keep a store, set timers and hash; "control", "http" and "notify" need theirs.
+    /// messages, log, keep a store, set timers, sleep and hash; "control", "http" and "notify"
+    /// need theirs. (WebAssembly plugins' cliamp names are translated first, by <see cref="CliampAbi"/>.)
     /// </summary>
     public JsonNode? Call(PluginRuntime plugin, string method, JsonObject args)
     {
@@ -389,8 +402,22 @@ public sealed class PluginHost : IDisposable
             case "timer.cancel":
                 CancelTimer(manifest.Id, Text("id"));
                 return null;
+            case "sleep":
+                // On the plugin's own thread; like any host call, the time isn't counted against it.
+                Thread.Sleep(TimeSpan.FromSeconds(Math.Clamp(Number("seconds") ?? 0, 0, 10)));
+                return null;
             case "store.get":
                 lock (_data) return Store(manifest.Id)[Text("key")]?.DeepClone();
+            case "store.keys":
+                lock (_data) return new JsonArray(Store(manifest.Id).Select(p => (JsonNode?)JsonValue.Create(p.Key)).Order(Comparer<JsonNode?>.Create((a, b) => string.CompareOrdinal(a!.ToString(), b!.ToString()))).ToArray());
+            case "store.clear":
+                lock (_data)
+                {
+                    var store = Store(manifest.Id);
+                    store.Clear();
+                    SaveStore(manifest.Id, store);
+                }
+                return null;
             case "store.set" or "store.delete":
                 lock (_data)
                 {
@@ -402,6 +429,10 @@ public sealed class PluginHost : IDisposable
                 return null;
             case "http.request":
                 Need("http");
+                return Http(args);
+            case "http.get" or "http.post":
+                Need("http");
+                args["method"] = method == "http.get" ? "GET" : "POST";
                 return Http(args);
             case "crypto.md5":
                 return Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(Text("data"))));
@@ -416,12 +447,12 @@ public sealed class PluginHost : IDisposable
 
     // ---- Timers -------------------------------------------------------------------------------
 
-    private const int MaxTimers = 32;
+    private const int MaxTimers = 64;
 
     private void SetTimer(PluginRuntime plugin, string id, double seconds, bool repeat)
     {
+        if (id.Length is 0 or > 128) throw new PluginException("A timer's id must be 1 to 128 characters.");
         if (!double.IsFinite(seconds) || seconds < 0.05) throw new PluginException("A timer needs at least 0.05 seconds.");
-        if (repeat && seconds < 0.25) throw new PluginException("A repeating timer needs at least 0.25 seconds.");
         var due = TimeSpan.FromSeconds(Math.Min(seconds, TimeSpan.FromDays(30).TotalSeconds));
         lock (_data)
         {
@@ -481,8 +512,15 @@ public sealed class PluginHost : IDisposable
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             throw new PluginException($"Only http and https addresses can be fetched, not “{url}”.");
         var method = (args["method"]?.ToString() ?? "GET").ToUpperInvariant();
+        if (method is not ("GET" or "HEAD" or "POST" or "PUT" or "PATCH" or "DELETE")) throw new PluginException($"“{method}” isn't an HTTP method this player sends.");
         var request = new HttpRequestMessage(new HttpMethod(method), uri);
-        if (args["body"] is { } body)
+        if (args["json"] is { } json)
+        {
+            // cliamp's form: a JSON value, sent as JSON.
+            request.Content = new StringContent(json.ToJsonString(), Encoding.UTF8);
+            request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
+        }
+        else if (args["body"] is { } body)
         {
             var text = body is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : body.ToJsonString();
             request.Content = new StringContent(text, Encoding.UTF8);
@@ -513,7 +551,9 @@ public sealed class PluginHost : IDisposable
             }
             var headers = new JsonObject();
             foreach (var h in response.Headers.Concat(response.Content.Headers)) headers[h.Key.ToLowerInvariant()] = string.Join(", ", h.Value);
-            return new JsonObject { ["status"] = (int)response.StatusCode, ["body"] = Encoding.UTF8.GetString(buffer.ToArray()), ["headers"] = headers };
+            var bytes = buffer.ToArray();
+            var binary = args["binary"]?.GetValueKind() == JsonValueKind.True;
+            return new JsonObject { ["status"] = (int)response.StatusCode, ["body"] = binary ? Convert.ToBase64String(bytes) : Encoding.UTF8.GetString(bytes), ["headers"] = headers };
         }
         catch (OperationCanceledException) { throw new PluginException($"{uri.Host} didn't answer within {seconds:0} seconds."); }
         catch (HttpRequestException ex) { throw new PluginException($"Couldn't reach {uri.Host}: {ex.Message}"); }

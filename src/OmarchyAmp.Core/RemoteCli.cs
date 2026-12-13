@@ -123,7 +123,7 @@ public static class RemoteCli
             {
                 var state = p["state"]?.ToString() ?? "";
                 var mark = state == "running" ? "\u25cf" : "\u25cb";
-                var version = p["version"] is { } v ? $" {v}" : "";
+                var version = (p["version"] is { } v ? $" {v}" : "") + (p["runtime"]?.ToString() == "wasm" ? " (WebAssembly)" : "");
                 yield return $"{mark} {(p["id"]?.ToString() ?? "").PadRight(idWidth)}  {state,-8}  {p["name"]}{version}";
                 if (p["description"] is { } d) yield return $"  {"".PadRight(idWidth)}  {"",-8}  {d}";
                 if (p["commands"] is JsonArray c && c.Count > 0) yield return $"  {"".PadRight(idWidth)}  {"",-8}  commands: {string.Join(", ", c)}";

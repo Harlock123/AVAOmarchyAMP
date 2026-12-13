@@ -1,0 +1,11 @@
+{
+  "abi": 1,
+  "runtime": "wasm",
+  "main": "hello.wat",
+  "name": "Hello (WebAssembly)",
+  "version": "1.0",
+  "description": "Hello in WebAssembly: says what's playing, and counts tracks (plugins call wasm-hello count). Written by hand in cliamp's plugin ABI 1, so it needs no compiler.",
+  "permissions": [],
+  "events": ["track.change"],
+  "commands": ["count"]
+}

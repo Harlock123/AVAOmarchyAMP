@@ -59,9 +59,10 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 - **A control CLI**, as cliamp has: `AVAOmarchyAMP next`, `status`, `volume +5`, `seek 1:30`,
   `open song.flac` and more control the running player from a terminal, a script or a key
   binding. Files given while it runs go to that player instead of opening a second window.
-- **Lua plugins**, as cliamp has: scripts that react to tracks starting, scrobbles, stops and
-  volume changes, with permissions you approve (control, http, notify), a sandbox, their own
-  settings and commands. Four examples come with it: a status message, a sleep timer, a
+- **Plugins in Lua and WebAssembly**, as cliamp has: scripts that react to tracks starting,
+  scrobbles, stops and volume changes, with permissions you approve (control, http, notify), a
+  sandbox, their own settings and commands. cliamp's own `.wasm` plugins (its ABI 1) run unchanged.
+  Five examples come with it: a status message (in Lua and in WebAssembly), a sleep timer, a
   ListenBrainz scrobbler and a webhook.
 - **Themes**: the **Theme** button (bottom right, beside **Plugins**) opens a picker showing every theme as a card in
   its own colours; click one to try it on the whole app, then OK to keep it or Cancel to go back.
@@ -153,9 +154,9 @@ guide (it needs Node, ImageMagick and LibreOffice). The music in them is made up
 
 ## Plugins
 
-Plugins are Lua scripts that react to what's playing: scrobble to ListenBrainz, post to a
-webhook, fade out on a sleep timer, or anything you write. Each is a folder in
-`~/.config/AVAOmarchyAMP/plugins`; the **Plugins** button (or `AVAOmarchyAMP plugins`) lists them,
+Plugins are Lua scripts, or cliamp's WebAssembly plugins, that react to what's playing: scrobble
+to ListenBrainz, post to a webhook, fade out on a sleep timer, or anything you write. Each is a
+folder (or, for cliamp's, a `.wasm` file) in `~/.config/AVAOmarchyAMP/plugins`; the **Plugins** button (or `AVAOmarchyAMP plugins`) lists them,
 turns them on and holds their settings.
 
 ```bash
@@ -170,7 +171,7 @@ A plugin can only do what its `plugin.json` asks for and you approved: `control`
 `http` (the web) and `notify` (desktop notifications). It runs sandboxed (no files, programs or
 `require`), on its own thread, and is stopped if a handler runs for more than 5 seconds. If its
 files change, it waits to be approved again. [plugins/README.md](plugins/README.md) describes
-writing one, and has four examples to start from.
+writing one, what of cliamp's plugin API works here, and has five examples to start from.
 
 ## Build and run
 
@@ -192,8 +193,9 @@ every one of them.)
 
 ## Roadmap
 
-cliamp's feature list is covered. Next: plugins in WebAssembly as well as Lua (the host calls are
-already named and pass JSON, so a second runtime can sit behind the same `amp` interface).
+cliamp's feature list is covered, including its WebAssembly plugins. Not yet: cliamp's
+visualizer and provider plugins, and the plugin permissions this player has no equivalent for
+(key bindings, UI panels, files, programs).
 
 ## Licence
 

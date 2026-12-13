@@ -470,9 +470,9 @@ Code(["bind = , XF86AudioPlay, exec, AVAOmarchyAMP toggle", "bind = , XF86AudioN
 Note("The player listens on `player.sock` beside `settings.json`, which only your account can open: one line of JSON in (`{\"version\":1,\"command\":\"next\",\"args\":[]}`) and one out, so other programs can use it too. On Windows (10 or later) the answer is printed after the prompt comes back, because the app isn't a console program.");
 
 H1("Plugins");
-P("Plugins are small Lua scripts that react to what the player does. One can show a message when a track starts, scrobble what you play to ListenBrainz, post each track to a web address, or fade the music out on a sleep timer. Four examples come with the app, in its `plugins` folder; anyone can write more.");
+P("Plugins are small programs that react to what the player does. One can show a message when a track starts, scrobble what you play to ListenBrainz, post each track to a web address, or fade the music out on a sleep timer. They are written in Lua, or are cliamp\u2019s WebAssembly plugins, which run here unchanged. Five examples come with the app, in its `plugins` folder; anyone can write more.");
 H2("Turning one on");
-P("Plugins live in a `plugins` folder beside `settings.json` (chapter 15), one folder each. Copy a plugin's folder there, then press **Plugins** (bottom right, beside Theme).");
+P("Plugins live in a `plugins` folder beside `settings.json` (chapter 15), one folder each, or for cliamp\u2019s plugins one `.wasm` file each. Copy a plugin there, then press **Plugins** (bottom right, beside Theme).");
 Img("plugins.png", "The Plugins dialog: Hello and ListenBrainz are on, and ListenBrainz's token is filled in.", 5.2);
 Bullets([
   "**The list** shows each plugin and whether it is running. Tick one to turn it on, untick it to turn it off.",
@@ -487,6 +487,7 @@ TableOf(["Permission", "Lets it"], [
   ["`http`", "Use the internet: send to and read from web addresses."],
   ["`notify`", "Show desktop notifications."],
 ], [2400, 6960]);
+P("A cliamp plugin may also ask for permissions this player doesn\u2019t have, such as key bindings or files. It still runs, and the dialog lists what won\u2019t work. cliamp\u2019s visualizer and music-source plugins aren\u2019t supported.");
 P("Turning a plugin on approves it as it is at that moment. If any of its files change afterwards, it doesn't run until you turn it on again, so an update can't quietly gain new behaviour.");
 Note("Plugins run in a sandbox: they can't open files, start programs or load other code, and reach the player and the internet only through what the app gives them. Each runs on its own, so a slow or broken plugin doesn't hold up the music. One that runs for more than 5 seconds without a break is stopped until you reload it.");
 H2("The examples");
@@ -495,6 +496,7 @@ TableOf(["Plugin", "What it does"], [
   ["**Sleep timer**", "`AVAOmarchyAMP plugins call sleep-timer start 30` fades the music out and stops it after 30 minutes; `status` and `cancel` too. Needs `control`."],
   ["**ListenBrainz**", "Scrobbles to ListenBrainz: \u201cplaying now\u201d when a track starts, and a listen once you've heard half of it or 4 minutes. Paste your user token (listenbrainz.org, Settings) into its settings. Needs `http`."],
   ["**Webhook**", "Posts each new track, and each stop, as JSON to an address you set: a home-automation hook, a chat bot or a page of your own. Needs `http`."],
+  ["**Hello (WebAssembly)**", "Hello again, built the way cliamp\u2019s plugins are (written by hand in WebAssembly text, so you can read it). `plugins call wasm-hello count` says how many tracks it has seen."],
 ], [2200, 7160]);
 P("ListenBrainz only counts tracks whose names say who they're by, \u201cArtist - Title\u201d, which is how most music files are named, and skips radio.");
 H2("From a terminal");
@@ -528,6 +530,7 @@ Code([
   "end)",
 ]);
 P("The events include `track.change`, `track.scrobble`, `playback.state`, `playback.stop`, `queue.end`, `stream.title`, `player.volume` and `player.mode`. `plugins/README.md` in the source (and in each download) lists every event and every `amp` call, with the limits.");
+P("A WebAssembly plugin is written with cliamp\u2019s SDK (Go or Rust) and built with its tool, following cliamp\u2019s plugin documentation; `plugins/README.md` lists which of cliamp\u2019s calls work here. Time is counted in instructions rather than seconds, about the same 5 seconds\u2019 work per event, and a plugin that crashes starts afresh at the next event (five crashes in a row stop it).");
 
 H1("Building it yourself");
 P("You need the .NET 10 SDK. From a copy of the source:");
