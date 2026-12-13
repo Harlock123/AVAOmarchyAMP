@@ -146,6 +146,8 @@
                       IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsOne}, Mode=OneWay}" />
         <ToggleButton Classes="small tab" Content="Library" Click="OnLibraryTab" ToolTip.Tip="Your music on a Navidrome, Jellyfin or Plex server"
                       IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsTwo}, Mode=OneWay}" />
+        <ToggleButton Classes="small tab" Content="Web" Click="OnWebTab" ToolTip.Tip="YouTube, SoundCloud, Bandcamp and more, through yt-dlp"
+                      IsChecked="{Binding SelectedTab, Converter={x:Static vm:Converters.IsThree}, Mode=OneWay}" />
       </StackPanel>
 
       <Border Grid.Row="1" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
@@ -327,6 +329,75 @@
           <Button Grid.Column="1" Classes="small" Content="+ Playlist" Command="{Binding AddSelectedToPlaylistCommand}" IsEnabled="{Binding HasServer}"
                   ToolTip.Tip="Add the selected track, album or playlist to the playlist" />
           <Button Grid.Column="2" Classes="small" Content="Add all" Command="{Binding AddAllToPlaylistCommand}" IsEnabled="{Binding HasServer}"
+                  ToolTip.Tip="Add every listed track to the playlist" />
+          <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="11" Foreground="{DynamicResource AmpDim}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />
+        </Grid>
+      </Grid>
+      <!-- Web: YouTube and SoundCloud searches, and any page yt-dlp can read. -->
+      <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6" DataContext="{Binding Web}" x:DataType="vm:WebViewModel"
+            IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectedTab, Converter={x:Static vm:Converters.IsThree}}">
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+          <ComboBox ItemsSource="{x:Static vm:WebViewModel.Sites}" SelectedItem="{Binding Site}" FontSize="11" MinHeight="24" Padding="8,2"
+                    ToolTip.Tip="Where words are searched (a pasted link works for any site yt-dlp knows)" />
+          <TextBox x:Name="WebQuery" Grid.Column="1" Classes="amp" Text="{Binding Query}" KeyDown="OnWebQueryKeyDown"
+                   PlaceholderText="Search, or paste a YouTube, SoundCloud or Bandcamp link" />
+          <Button Grid.Column="2" Classes="small" Content="Search" Command="{Binding SearchCommand}" ToolTip.Tip="Search, or list the link (Enter)" />
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,170" ColumnSpacing="8" IsVisible="{Binding HasList}">
+          <Button Classes="small" Content="← Back" Command="{Binding BackCommand}" IsEnabled="{Binding CanGoBack}"
+                  ToolTip.Tip="Back to the previous list (Backspace)" />
+          <TextBlock Grid.Column="1" Text="{Binding Location}" VerticalAlignment="Center"
+                     FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AmpAccent}" TextTrimming="LeadingCharacterEllipsis"
+                     ToolTip.Tip="{Binding Location}" />
+          <TextBox x:Name="WebFilter" Grid.Column="2" Classes="amp" Text="{Binding Filter}" PlaceholderText="Filter this list" />
+        </Grid>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+          <Panel>
+            <ListBox x:Name="WebList" Classes="playlist" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
+                     DoubleTapped="OnWebDoubleTapped" KeyDown="OnWebKeyDown">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:LibraryItem">
+                  <Grid ColumnDefinitions="36,*,Auto">
+                    <TextBlock Text="{Binding NumberText}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                               Foreground="{DynamicResource AmpDim}" Classes.current="{Binding IsCurrent}" />
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" Classes.current="{Binding IsCurrent}"
+                                 FontWeight="{Binding IsFolder, Converter={x:Static vm:Converters.Bold}}" />
+                      <TextBlock Text="{Binding Details}" FontSize="10" Foreground="{DynamicResource AmpDim}" TextTrimming="CharacterEllipsis"
+                                 IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Length}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                               Foreground="{DynamicResource AmpDim}" Margin="8,0,0,0" Classes.current="{Binding IsCurrent}" />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="Loading…" IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{DynamicResource AmpDim}" />
+            <StackPanel IsVisible="{Binding ShowWelcome}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="20">
+              <TextBlock Text="Play music from the web." HorizontalAlignment="Center" FontWeight="SemiBold" />
+              <TextBlock Text="Search YouTube or SoundCloud above, or paste a link to a video, a playlist, a channel or a Bandcamp album. yt-dlp does the reading, so most sites it knows work too."
+                         TextWrapping="Wrap" TextAlignment="Center" FontSize="11" Foreground="{DynamicResource AmpDim}" MaxWidth="460" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding NotAvailable}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="20">
+              <TextBlock Text="The Web tab needs yt-dlp." HorizontalAlignment="Center" FontWeight="SemiBold" />
+              <TextBlock Text="It's a free program that reads YouTube, SoundCloud, Bandcamp and many other sites. Install it, then search again:"
+                         TextWrapping="Wrap" TextAlignment="Center" FontSize="11" Foreground="{DynamicResource AmpDim}" MaxWidth="460" />
+              <SelectableTextBlock Text="{x:Static vm:WebViewModel.InstallHint}" HorizontalAlignment="Center"
+                                   FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource AmpAccent}" />
+            </StackPanel>
+          </Panel>
+        </Border>
+
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6">
+          <Button Classes="small" Content="Open / Play" Command="{Binding OpenSelectedCommand}" CommandParameter="{x:Null}" IsEnabled="{Binding HasList}"
+                  ToolTip.Tip="Open the selected playlist, or play the selected track; the rest of the list follows it (Enter)" />
+          <Button Grid.Column="1" Classes="small" Content="+ Playlist" Command="{Binding AddSelectedToPlaylistCommand}" IsEnabled="{Binding HasList}"
+                  ToolTip.Tip="Add the selected track, or the whole selected playlist, to the playlist" />
+          <Button Grid.Column="2" Classes="small" Content="Add all" Command="{Binding AddAllToPlaylistCommand}" IsEnabled="{Binding HasList}"
                   ToolTip.Tip="Add every listed track to the playlist" />
           <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="11" Foreground="{DynamicResource AmpDim}"
                      VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />

@@ -6,8 +6,11 @@ namespace OmarchyAmp.Audio;
 /// <summary>Opens a file with the right decoder for its extension.</summary>
 public static class AudioDecoders
 {
-    /// <summary>Opens a file or an http(s) URL. URLs may block for a few seconds while connecting.</summary>
-    public static IAudioDecoder Open(string path) => OmarchyAmp.Core.PlaylistFiles.IsUrl(path) ? HttpSource.Open(path) : Path.GetExtension(path).ToLowerInvariant() switch
+    /// <summary>Opens a file or an http(s) URL (a page on YouTube and the like goes through yt-dlp). URLs may block for a few seconds while connecting.</summary>
+    public static IAudioDecoder Open(string path) =>
+        OmarchyAmp.Core.YtDlp.Handles(path) ? WebSource.Open(path)
+        : OmarchyAmp.Core.PlaylistFiles.IsUrl(path) ? HttpSource.Open(path)
+        : Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".wav" => new WavDecoder(path),
         ".ogg" or ".oga" => new VorbisDecoder(path),

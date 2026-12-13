@@ -224,8 +224,14 @@ public sealed partial class RadioViewModel : ObservableObject
     [RelayCommand]
     private void PlayUrl()
     {
-        if (UrlStation() is { } station) _play(station);
+        if (UrlStation() is not { } station) return;
+        // A YouTube or SoundCloud page is listed on the Web tab, where its title (or playlist) shows.
+        if (YtDlp.Handles(station.Url) && WebPageRequested is { } openPage) { NewUrl = ""; openPage(station.Url); }
+        else _play(station);
     }
+
+    /// <summary>Raised for a YouTube, SoundCloud... address typed in the URL box.</summary>
+    public event Action<string>? WebPageRequested;
 
     /// <summary>Keeps the URL box's stream, or the selected search result, in "my stations".</summary>
     [RelayCommand]

@@ -42,7 +42,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// <param name="settingsPath">Where settings are saved; null for the default location.</param>
     /// <param name="directory">Where stations and their tracks come from; null for the internet (cliamp and Radio Browser).</param>
     /// <param name="libraryHttp">How music servers are reached; null for the app's own client.</param>
-    public MainViewModel(IPlayer player, AppSettings? settings = null, string? settingsPath = null, RadioDirectory? directory = null, HttpClient? libraryHttp = null)
+    /// <param name="ytDlp">How the Web tab searches and lists pages; null for the yt-dlp on this computer.</param>
+    public MainViewModel(IPlayer player, AppSettings? settings = null, string? settingsPath = null, RadioDirectory? directory = null, HttpClient? libraryHttp = null,
+        YtDlp? ytDlp = null)
     {
         _player = player;
         _settingsPath = settingsPath;
@@ -50,7 +52,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Volume = Math.Clamp(settings.Volume, 0, 1);
         VisualizerMode = Enum.TryParse<VisualizerMode>(settings.Visualizer, out var mode) ? mode : VisualizerMode.Bars;
         EqualizerVisible = settings.EqualizerVisible;
-        SelectedTab = settings.Tab is >= 0 and <= 2 ? settings.Tab : 0;
+        SelectedTab = settings.Tab is >= 0 and <= 3 ? settings.Tab : 0;
         Mono = settings.Mono;
         ThemeChoice = BuiltInThemes.Normalise(settings.Theme);
         Speed = double.IsFinite(settings.Speed) ? Math.Clamp(settings.Speed, TimeStretcher.MinSpeed, TimeStretcher.MaxSpeed) : 1;
@@ -68,6 +70,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Radio.MyStationsChanged += ScheduleSave;
         Library = new LibraryViewModel(libraryHttp ?? HttpSource.Client, settings.MediaServers, settings.LibraryServer, PlayFromList, AddListTracksToPlaylist);
         Library.ServersChanged += ScheduleSave;
+        Web = new WebViewModel(ytDlp ?? YtDlp.Default, settings.WebSite, PlayFromList, AddListTracksToPlaylist);
+        Web.SiteChanged += ScheduleSave;
+        Radio.WebPageRequested += url => { SelectedTab = 3; _ = Web.OpenAddress(url); };
         _player.TrackEnded += () => Dispatcher.UIThread.Post(OnTrackEnded);
         _player.StreamTitleChanged += _ => Dispatcher.UIThread.Post(ShowNowPlaying);
         _playlist.Changed += RebuildItems;
@@ -78,6 +83,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public EqualizerViewModel Equalizer { get; }
     public RadioViewModel Radio { get; }
     public LibraryViewModel Library { get; }
+    public WebViewModel Web { get; }
 
     /// <summary>Starts loading cliamp's live station list (the built-in copy shows until it arrives).</summary>
     public Task LoadStationsAsync() => Radio.RefreshCliampAsync();
@@ -184,6 +190,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         MyStations = Radio.MyStations,
         MediaServers = Library.SavedServers,
         LibraryServer = Library.Server?.Name,
+        WebSite = Web.Site,
     }.Save(_settingsPath);
 
     public bool Shuffle
@@ -450,7 +457,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         TrackInfo = isUrl ? "Connecting\u2026" : TrackInfo;
         Status = isUrl ? $"Connecting to {name}\u2026" : "";
         Radio.PlayingUrl = _station?.Url ?? (_stationTracks is { } st ? st.Tracks[st.Index].Url : null);
-        Library.PlayingUrl = _stationTracks is { } lt ? lt.Tracks[lt.Index].Url : _playlist.Current?.Path;
+        Library.PlayingUrl = Web.PlayingUrl = _stationTracks is { } lt ? lt.Tracks[lt.Index].Url : _playlist.Current?.Path;
 
         IAudioDecoder decoder;
         try
@@ -462,7 +469,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (generation != _generation) return;
             _connecting = false;
             Trace.WriteLine($"Could not open {location}: {ex}");
-            if (isUrl && await TryReconnect(generation, ex.Message)) return;
+            // yt-dlp's refusals (a private or removed video) won't change by asking again.
+            if (isUrl && ex is not YtDlpException && await TryReconnect(generation, ex.Message)) return;
             Fail(name, ex.Message);
             return;
         }

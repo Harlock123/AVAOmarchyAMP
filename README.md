@@ -42,6 +42,12 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
   saved, never the password. Double-click a track and the rest of the album or playlist follows,
   or add a track, a whole album or everything listed to the playlist. Tracks stream as the
   original files, so lengths, seeking and speed all work.
+- **YouTube, SoundCloud, Bandcamp and more**: the Web tab searches YouTube or SoundCloud, or
+  lists any link [yt-dlp](https://github.com/yt-dlp/yt-dlp) can read (a video, a playlist, a
+  channel, a SoundCloud set, a Bandcamp album). Open a playlist, double-click a track and the rest
+  follow, or add them to your playlist, where they stay as links. yt-dlp finds each track's audio
+  when it plays, and ffmpeg plays it, seeking included (in 1 MB requests, so YouTube doesn't
+  throttle it); live streams play live. Needs `yt-dlp` and `ffmpeg` installed.
 - **Files on the web**: a track or file on a server (like cliamp's station tracks or the Omarchy
   anthem) plays as a file, with its length, a working seek bar and speed control. It's fetched in
   pieces as it plays, so it starts at once and never downloads more than it needs.
@@ -80,10 +86,12 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 | Z / B on the radio | Previous / next station |
 | Enter or → / Backspace or ← in the library | Open an artist, album or playlist / up a level |
 | F5 in the library | Ask the server again |
+| Enter in the Web tab's box | Search, or list the pasted link |
+| Enter or → / Backspace or ← in the Web tab | Open a playlist or play a track / back to the previous list |
 
 Click the clock to switch between elapsed and remaining time.
 
-Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations and your music servers are remembered in
+Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers and the Web tab's site are remembered in
 `~/.config/AVAOmarchyAMP/settings.json` (`%APPDATA%\AVAOmarchyAMP` on Windows).
 
 | The equalizer, on the Rock preset | cliamp's stations | A station's songs |
@@ -93,6 +101,10 @@ Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme
 | An album on a Navidrome server | Every album on the server | Signing in |
 |---|---|---|
 | ![An album on a Navidrome server](docs/manual/images/library.png) | ![The Albums list](docs/manual/images/library-albums.png) | ![Signing in to Navidrome](docs/manual/images/server-signin.png) |
+
+| A YouTube search | A playlist from it |
+|---|---|
+| ![A YouTube search in the Web tab](docs/manual/images/web.png) | ![A playlist opened from the search](docs/manual/images/web-playlist.png) |
 
 | The theme picker | Catppuccin Latte | Nord |
 |---|---|---|
@@ -121,7 +133,7 @@ every one of them.)
 
 ## Roadmap
 
-Following cliamp: yt-dlp, a control CLI, and Lua plugins.
+Following cliamp: a control CLI, and Lua plugins.
 
 ## Licence
 

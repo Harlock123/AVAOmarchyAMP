@@ -14,7 +14,7 @@ public sealed record AppSettings
     /// <summary>"System" (the Omarchy theme, or light/dark as the computer is set) or a built-in theme's name.</summary>
     public string Theme { get; init; } = BuiltInThemes.System;
     public bool EqualizerVisible { get; init; }
-    /// <summary>The tab open last time: 0 playlist, 1 radio, 2 library.</summary>
+    /// <summary>The tab open last time: 0 playlist, 1 radio, 2 library, 3 web.</summary>
     public int Tab { get; init; }
     public EqualizerSettings Equalizer { get; init; } = EqualizerSettings.Flat;
     /// <summary>Stations the user added or saved from a search.</summary>
@@ -23,6 +23,8 @@ public sealed record AppSettings
     public IReadOnlyList<MediaServer> MediaServers { get; init; } = [];
     /// <summary>The server the Library tab showed last.</summary>
     public string? LibraryServer { get; init; }
+    /// <summary>Where the Web tab searches.</summary>
+    public WebSite WebSite { get; init; }
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

@@ -63,7 +63,7 @@ public sealed class ManualShots
             User = FakeNavidrome.User, Salt = "c19b2d", Token = SubsonicLibrary.MakeToken(FakeNavidrome.Password, "c19b2d"),
         };
         var vm = new MainViewModel(player, new AppSettings { Volume = 0.72, MediaServers = [server] }, Path.Combine(music, "settings.json"),
-            new RadioDirectory(new HttpClient(new Cliamp())), navidrome);
+            new RadioDirectory(new HttpClient(new Cliamp())), navidrome, new FakeYtDlp().Create());
         vm.ThemeChosen += theme.Use;
         var w = new MainWindow { DataContext = vm, ThemeSource = theme, Width = 560, Height = 740, LibraryHttp = navidrome };
         w.Show();
@@ -141,6 +141,23 @@ public sealed class ManualShots
             Shot(w, dir, "library-albums");
             lib.HomeCommand.Execute(null);
             lib.PlayingUrl = null;
+
+            // The Web tab: a YouTube search, then a playlist from it, its second track playing.
+            vm.SelectedTab = 3;
+            var web = vm.Web;
+            web.Query = "night drive";
+            var search = web.SearchCommand.ExecuteAsync(null);
+            Until(() => search.IsCompleted && !web.IsLoading);
+            web.Selected = web.Items[1];
+            Run(w, 0.5);
+            Shot(w, dir, "web");
+            var playlist = web.OpenSelectedCommand.ExecuteAsync(web.Items[0]);
+            Until(() => playlist.IsCompleted && !web.IsLoading);
+            web.Selected = web.Items[1];
+            web.PlayingUrl = web.Items[1].Track!.Url;
+            Run(w, 0.5);
+            Shot(w, dir, "web-playlist");
+            web.PlayingUrl = null;
 
             // Signing in to a server.
             lib.AddServerCommand.Execute(null);

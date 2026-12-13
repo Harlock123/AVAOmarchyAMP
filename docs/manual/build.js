@@ -140,6 +140,7 @@ Bullets([
   "**Internet radio**: cliamp's stations, the Omarchy anthem, tens of thousands of stations through Radio Browser, and your own; any stream or playlist address.",
   "**A station's songs**: cliamp's stations list what they play, and you can pick any song and play it, with the station's next songs following.",
   "**Your own music server**: browse a Navidrome (or other Subsonic), Jellyfin or Plex server by artist, album and playlist, and play from it as if the files were on your computer.",
+  "**Music from the web**: search YouTube or SoundCloud, or paste a link to a video, a playlist, a channel or a Bandcamp album, and play it, through yt-dlp.",
   "**Themes**: your Omarchy theme, or your computer's light or dark setting, or one of sixteen built-in themes.",
 ]);
 H2("Where it comes from");
@@ -160,7 +161,7 @@ TableOf(["System", "Build", "To run"], [
   ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Run `AVAOmarchyAMP`. The first time, macOS may ask you to allow it in System Settings › Privacy & Security."],
   ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`."],
 ], [2400, 2600, 4360]);
-P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 15 shows how to make the single-file builds.");
+P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 16 shows how to make the single-file builds.");
 H2("The window");
 P("The window opens with an empty playlist and a hint.");
 Img("start.png", "AVAOmarchyAMP when it starts: nothing to play yet.", 3.9);
@@ -168,7 +169,7 @@ P("It has four parts, top to bottom:");
 Bullets([
   "**The player**: the clock and state on the left, the visualizer on the right; the track's name and details; the seek bar; the transport buttons, volume and the **Open** button; and a row of switches: **Shuffle**, **Repeat**, **EQ**, **Mono** and the speed.",
   "**The equalizer**, when it is shown (chapter 6).",
-  "**The Playlist, Radio and Library tabs**, which share the space below.",
+  "**The Playlist, Radio, Library and Web tabs**, which share the space below.",
   "**The bottom bar**: what just happened on the left, and on the right the playlist's **+ Files**, **+ Folder** and **Clear** buttons and the **Theme** button.",
 ]);
 Note("Tiling desktops such as Omarchy's Hyprland can make the window short. Then the window scrolls, and the playlist or the radio keeps a usable height.");
@@ -292,6 +293,7 @@ TableOf(["The server sends", "It plays as"], [
   ["A stream with no end (a radio station)", "Live radio, at 1×."],
   ["An M3U or PLS playlist", "Its first entry."],
   ["An HLS stream (`.m3u8`)", "Live, through ffmpeg."],
+  ["A web page (YouTube, SoundCloud, Bandcamp…)", "The page's audio, found by yt-dlp (chapter 12)."],
 ], [4200, 5160]);
 
 H1("Your music server");
@@ -308,7 +310,7 @@ TableOf(["Field", "What to put"], [
   ["**Name**", "How the server is listed. Leave it empty to use the address."],
 ], [2600, 6760]);
 P("**Sign in** checks the details with the server and adds it, or says what went wrong: a wrong password, an address that doesn't answer, or a server of another kind. Signing in again with the same name replaces the old sign-in.");
-Note("No password is saved. Navidrome is given a token made from the password and a random salt, which is how Subsonic apps sign in; Jellyfin gives the app its own access token. Plex's token is saved as you paste it. All of them are kept in `settings.json` (chapter 14), so treat that file as private.");
+Note("No password is saved. Navidrome is given a token made from the password and a random salt, which is how Subsonic apps sign in; Jellyfin gives the app its own access token. Plex's token is saved as you paste it. All of them are kept in `settings.json` (chapter 15), so treat that file as private.");
 H3("Finding your Plex token");
 Img("server-signin-plex.png", "Signing in to Plex with a token instead of a password.", 3.6);
 Steps([
@@ -332,6 +334,36 @@ Bullets([
   "The title line shows the album or playlist before the track's name, and the track details show its format, such as FLAC or MP3.",
 ]);
 P("Tracks play as the original files, not converted: the seek bar and the speed work, and they are fetched in pieces as they play (chapter 10). MP3, Ogg and WAV are played by the app itself; FLAC and other formats need ffmpeg, as files on your computer do.");
+
+H1("Music from the web");
+P("The **Web** tab plays music from YouTube, SoundCloud, Bandcamp and the many other sites that **yt-dlp** can read, as cliamp does. Search for words, or paste a link: a video, a playlist, a channel, a SoundCloud set or a Bandcamp album.");
+Img("web.png", "A YouTube search: a full album as a playlist at the top, then videos, one of them a live radio stream.", 3.9);
+H2("Installing yt-dlp");
+P("yt-dlp is a free program that the app runs to read the sites. It isn't built in, because the sites change often and yt-dlp is updated to keep up. Until it is installed, the tab says how to get it:");
+TableOf(["System", "To install it"], [
+  ["Omarchy and Arch Linux", "`sudo pacman -S yt-dlp`"],
+  ["Other Linux", "Your package manager, or `pipx install yt-dlp`"],
+  ["macOS", "`brew install yt-dlp`"],
+  ["Windows", "`winget install yt-dlp.yt-dlp`"],
+], [3000, 6360]);
+P("The audio is played through ffmpeg, so that needs to be installed too (chapter 4). There's no need to restart the app: search again once they are.");
+Note("When a site stops working, update yt-dlp first (`yt-dlp -U`, or your package manager): it is usually fixed within days.");
+H2("Searching and links");
+Bullets([
+  "Choose **YouTube** or **SoundCloud** in the dropdown, type in the box and press Enter (or **Search**). The first 30 results are listed with their channel or artist and their length; a live stream says LIVE.",
+  "Paste a link instead and press Enter to list what it holds, from any site yt-dlp knows. `https://` can be left off.",
+  "A YouTube or SoundCloud address typed in the Radio tab's address box (chapter 8) opens here too.",
+  "Playlists and albums are listed in bold with **›**. Double-click one (or press Enter or →) to open it, and **← Back** (or Backspace or ←) to return to the results. A channel opens as its Videos and Shorts.",
+  "**Filter this list** narrows what's shown; **F5** asks again.",
+]);
+Img("web-playlist.png", "A playlist opened from the search, its second track playing.", 3.9);
+H2("Playing");
+Bullets([
+  "Double-click a track (or press **Open / Play**) to play it; the tracks after it follow, as on an album, with Next, Previous, Shuffle and Repeat.",
+  "**+ Playlist** adds the selected track, or all the tracks of the selected playlist, to the playlist; **Add all** adds every track listed. They stay there as links, so a saved playlist plays them another day.",
+  "Each track takes a second or two to start while yt-dlp finds its audio. After that the seek bar and the speed work as for a file, and live streams play live.",
+]);
+P("The app only plays what anyone can play in a browser. It doesn't sign in to the sites or download anything to keep.");
 
 H1("Themes");
 P("The **Theme** button at the bottom right opens a picker with every theme drawn in its own colours. Click one to try it on the whole app at once; **OK** (or a double-click) keeps it, and **Cancel** (or Escape) puts back the one you had. T steps to the next theme without the picker.");
@@ -374,12 +406,15 @@ TableOf(["Key", "Action"], [
   ["Enter or → in the library", "Open the selected artist, album or playlist, or play the selected track."],
   ["Backspace or ← in the library", "Up a level."],
   ["F5 in the library", "Ask the server again."],
+  ["Enter in the Web tab's box", "Search, or list the pasted link."],
+  ["Enter or → in the Web tab", "Open the selected playlist, or play the selected track."],
+  ["Backspace or ← in the Web tab", "Back to the previous list."],
 ], [3400, 5960]);
 Note("Single keys do nothing while you type in a box (the filter or an address), so typing a station's name doesn't switch on Shuffle. Ctrl shortcuts still work.");
 H2("Mouse");
 TableOf(["Action", "Result"], [
   ["Double-click a track, station or song", "Play it."],
-  ["Double-click an artist, album or playlist", "Open it (the Library tab)."],
+  ["Double-click an artist, album or playlist", "Open it (the Library and Web tabs)."],
   ["Click the clock", "Time played or time left."],
   ["Click the visualizer", "Bars, scope, off."],
   ["Double-click an equalizer slider", "Put it back to 0."],
@@ -390,7 +425,7 @@ TableOf(["Action", "Result"], [
 
 H1("Settings and the command line");
 H2("What it remembers");
-P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations and your music servers are saved a second after you change them, and when the app closes, in `settings.json`:");
+P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations, your music servers and the Web tab's site are saved a second after you change them, and when the app closes, in `settings.json`:");
 TableOf(["System", "Folder"], [
   ["Linux and macOS", "`~/.config/AVAOmarchyAMP`"],
   ["Windows", "`%APPDATA%\\AVAOmarchyAMP`"],
@@ -432,6 +467,10 @@ H3("My server won't sign in.");
 P("Check the address by opening it in a browser on the same computer: it should show the server's own sign-in page. Include the port (Navidrome's is usually 4533, Jellyfin's 8096, Plex's 32400) and `https://` if the server uses it. Jellyfin needs version 10.9 or later. For Plex, copy the token again: it changes when you sign out of Plex everywhere.");
 H3("A track from my server won't play.");
 P("FLAC, M4A, Opus and other formats need ffmpeg, as files on your computer do. MP3, Ogg and WAV always play.");
+H3("The Web tab says it needs yt-dlp.");
+P("Install yt-dlp (chapter 12) and search again. If it is installed but not found, make sure it is on the path; the app also looks in `~/.local/bin`, where pipx puts it.");
+H3("A video won't play, or a search fails.");
+P("The message comes from yt-dlp. A private, removed or age-restricted video can't be played. For anything else, update yt-dlp (`yt-dlp -U`), since the sites change.");
 H3("The theme doesn't follow my desktop.");
 P("Make sure the theme is **System** (the Theme button says which). On Linux outside Omarchy it reads the desktop's settings portal and then GNOME's setting; where neither says, it is dark. Choose Light or Dark yourself if yours says nothing.");
 H3("The window is too short.");
@@ -443,6 +482,7 @@ Bullets([
   "Inspired by cliamp, by Bjarne Øverli, and by Winamp.",
   "Built with .NET 10 and Avalonia, with CommunityToolkit.Mvvm; sound through OpenAL Soft (by Silk.NET); MP3 decoded by NLayer and Ogg Vorbis by NVorbis; other formats by FFmpeg when installed. `THIRD-PARTY-NOTICES.md` lists their licences.",
   "Radio stations from cliamp (radio.cliamp.stream) and Radio Browser (radio-browser.info). The song lists and station names in the pictures are cliamp's.",
+  "Pages from the web are read by yt-dlp (github.com/yt-dlp/yt-dlp), which the app runs when it is installed. The search results in the pictures are made up.",
   "Navidrome, Jellyfin and Plex are their makers' products; the app talks to them through their published APIs (Subsonic's, Jellyfin's and Plex's). The server in the pictures is made up.",
   "Theme palettes are after Nord, Dracula, Solarized, Monokai, Gruvbox, One Dark, Tokyo Night and Catppuccin, whose authors publish them for anyone to use.",
 ]);
@@ -452,7 +492,7 @@ const coverW = 250, coverH = Math.round(coverW * cover.readUInt32BE(20) / cover.
 const titlePage = [
   new Paragraph({ spacing: { before: 1200 }, children: [new TextRun({ text: "AVAOmarchyAMP", font: FONT, size: 72, bold: true, color: INK })] }),
   new Paragraph({ spacing: { after: 240 }, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 8 } }, children: [new TextRun({ text: "User Guide", font: FONT, size: 40, color: ACCENT })] }),
-  new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "A Winamp-style music player for Windows, macOS and Linux: your music, your music server, internet radio, a visualizer, an equalizer, and themes.", size: 26, color: MUTED, italics: true })] }),
+  new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: "A Winamp-style music player for Windows, macOS and Linux: your music, your music server, the web, internet radio, a visualizer, an equalizer, and themes.", size: 26, color: MUTED, italics: true })] }),
   new Paragraph({ spacing: { before: 360 }, alignment: AlignmentType.CENTER, children: [new ImageRun({ type: "png", data: cover, transformation: { width: coverW, height: coverH }, altText: { title: "AVAOmarchyAMP playing", description: "The player in Omarchy's Tokyo Night theme", name: "cover" } })] }),
   new Paragraph({ spacing: { before: 480 }, children: [new TextRun({ text: `Version ${version}`, size: 24, bold: true, color: INK })] }),
   new Paragraph({ children: [new TextRun({ text: today, size: 22, color: MUTED })] }),

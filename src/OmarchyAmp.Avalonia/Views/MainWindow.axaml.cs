@@ -59,7 +59,7 @@ public sealed partial class MainWindow : Window
         var needed = margin.Top + margin.Bottom
                      + PlayerPanel.Bounds.Height
                      + (EqualizerPanel.IsVisible ? EqualizerPanel.Bounds.Height + EqualizerPanel.Margin.Top : 0)
-                     + (Vm?.SelectedTab is 1 or 2 ? MinRadioHeight : MinPlaylistHeight) + 8
+                     + (Vm?.SelectedTab is 1 or 2 or 3 ? MinRadioHeight : MinPlaylistHeight) + 8
                      + BottomBar.Bounds.Height + BottomBar.Margin.Top;
         var target = Math.Max(Scroller.Bounds.Height, needed) - margin.Top - margin.Bottom;
         if (double.IsNaN(LayoutRoot.Height) || Math.Abs(LayoutRoot.Height - target) > 0.5) LayoutRoot.Height = target;
@@ -173,6 +173,32 @@ public sealed partial class MainWindow : Window
     private void OnRadioTab(object? sender, RoutedEventArgs e) => SelectTab(sender, 1);
 
     private void OnLibraryTab(object? sender, RoutedEventArgs e) => SelectTab(sender, 2);
+
+    private void OnWebTab(object? sender, RoutedEventArgs e)
+    {
+        SelectTab(sender, 3);
+        if (Vm?.Web.HasList == false) Dispatcher.UIThread.Post(() => WebQuery.Focus(), DispatcherPriority.Input);
+    }
+
+    private void OnWebQueryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        if (e.Key == Key.Enter) { vm.Web.SearchCommand.Execute(null); e.Handled = true; }
+        else if (e.Key == Key.Down && vm.Web.HasList) { WebList.Focus(); e.Handled = true; }
+    }
+
+    private void OnWebDoubleTapped(object? sender, TappedEventArgs e) => Vm?.Web.OpenSelectedCommand.Execute(null);
+
+    private void OnWebKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var web = vm.Web;
+        if (e.Key == Key.Enter || (e.Key == Key.Right && web.Selected is { IsFolder: true })) web.OpenSelectedCommand.Execute(null);
+        else if (e.Key is Key.Back or Key.Left) web.BackCommand.Execute(null);
+        else if (e.Key == Key.F5) web.RefreshCommand.Execute(null);
+        else return;
+        e.Handled = true;
+    }
 
     /// <summary>The Library tab's "+ Server": sign in, then show the new server.</summary>
     private async void OnAddServer()

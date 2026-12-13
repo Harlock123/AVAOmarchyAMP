@@ -26,7 +26,9 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   each station's `/tracks` song list as `StationTrack`s, and Radio Browser search), the music servers
   behind `IMusicLibrary` (`MediaServer` is the saved sign-in; `MusicLibrary` signs in and opens
   `SubsonicLibrary` for Navidrome, `JellyfinLibrary` and `PlexLibrary`, all browsing
-  Artists/Albums/Playlists into `LibraryFolder`s and `StationTrack`s), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
+  Artists/Albums/Playlists into `LibraryFolder`s and `StationTrack`s), `YtDlp` (runs yt-dlp: flat
+  searches and page listings into the same `LibraryListing`, and `ResolveAsync` for a page's audio
+  address and headers), `Programs` (finds ffmpeg, ffprobe and yt-dlp), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
   `colors.toml`), `TimeText`.
 - `src/OmarchyAmp.Audio`: `IPlayer` and `OpenAlPlayer` (OpenAL Soft streaming), `NullPlayer` (no
   device), and the decoders behind `IAudioDecoder`: WAV, MP3 (NLayer), Vorbis (NVorbis), and
@@ -34,21 +36,24 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   then `IcyStream` (strips ICY metadata) and `Mp3StreamDecoder` (its own MP3 frame parser feeding
   NLayer's `MpegFrameDecoder`, since `MpegFile` needs to seek), or ffmpeg for other codecs. A file on
   a server (Content-Length, `Accept-Ranges: bytes`, no ICY) instead goes through `HttpRangeStream`
-  (256 KB range requests, up to 16 MB cached) into the normal seekable file decoders. Everything
+  (256 KB range requests, up to 16 MB cached) into the normal seekable file decoders. A page on a
+  site yt-dlp is for (`YtDlp.Handles`), or any address that turns out to be HTML, goes through
+  `WebSource`: yt-dlp resolves it, then `FfmpegDecoder` plays the address with its headers. Everything
   from the network is wrapped in `BufferedDecoder`, whose `IsLive` says station (no seek, 1×) or
   file (seeks via its worker thread). `SampleTap` keeps recent audio with frame numbers for
   the visualizer.
 - `src/OmarchyAmp.Avalonia`: the app (assembly `AVAOmarchyAMP`). `MainViewModel`
   (CommunityToolkit.Mvvm), `MainWindow` (keys, drag and drop, pickers, the 60 fps frame timer),
   `SpectrumView` (custom-drawn visualizer),
-  `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
+  `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `WebViewModel` (the Web tab, reusing `LibraryItem` rows), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
   `ThemeService` (the chosen theme to `Amp*` brushes: System = Omarchy's colors.toml, or
   `BuiltInThemes` Dark/Light from the OS setting; else a `BuiltInThemes` palette, shared with AVAERD).
 - `tests/OmarchyAmp.Tests`: xunit v3. `ManualShots` draws the window headless (Skia) for the
   guide's and README's pictures, only when `MANUAL_SHOTS` is set; it uses a stand-in `IPlayer`,
   made-up WAVs, and saved cliamp data and Omarchy's stock Tokyo Night theme from `Fixtures/`.
   `FakeMusicServers` are in-memory Navidrome, Jellyfin and Plex APIs, used by `MediaServerTests`
-  and the Library pictures.
+  and the Library pictures. `FakeYtDlp` answers yt-dlp's `-J` calls with made-up JSON in its real
+  shape, for `YtDlpTests` and the Web pictures.
 - `docs/manual`: the user guide. `build.sh` takes the pictures, then `build.js` (docx) writes the
   Word file and LibreOffice the PDF. When a feature changes, update `build.js` and rebuild.
 
@@ -85,9 +90,15 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `HttpSource` opens it as a ranged, seekable file with no headers. Never save a password:
   Subsonic keeps md5(password + salt), Jellyfin its access token. Parse server JSON with
   `JsonNode` (no reflection serializers), and let lists be missing or a bare object (`Items`).
-  Lists played from the Radio or Library tab share `MainViewModel.PlayFromList`.
+  Lists played from the Radio, Library or Web tab share `MainViewModel.PlayFromList`.
+- **yt-dlp addresses expire.** Lists and playlists keep the page URL (`webpage_url`); the audio
+  address is resolved only when a track is opened (`-f bestaudio/best --no-playlist`), and a
+  reconnect resolves it again. Listings use `--flat-playlist` so a search is one quick call. Pass
+  yt-dlp's `http_headers` on to ffmpeg, and keep `-request_size` (1 MB, when ffmpeg has it):
+  YouTube slows a single open-ended request to playing speed. A YouTube uploader is a channel, so
+  it goes in `StationTrack.Album` (the details line), not `Artist`.
 - **Short windows scroll.** Hyprland tiles windows small. `MainWindow.FitLayout` keeps the layout
-  grid at least tall enough for the player, the EQ, the playlist (160 px) or radio and library tabs (300 px) and
+  grid at least tall enough for the player, the EQ, the playlist (160 px) or radio, library and web tabs (300 px) and
   the bottom bar, and lets
   the `ScrollViewer` handle the rest.
 - **Settings** are saved one second after a change and again on `desktop.Exit` (not

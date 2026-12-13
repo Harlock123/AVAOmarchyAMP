@@ -78,6 +78,15 @@ public static class HttpSource
                 return await OpenAsync(first.Location, ct, depth + 1);
             }
 
+            // A web page rather than audio: yt-dlp may know the site.
+            if (type is "text/html" or "application/xhtml+xml")
+            {
+                response.Dispose();
+                if (!YtDlp.Default.IsAvailable)
+                    throw new InvalidDataException("That address is a web page, not audio. With yt-dlp installed, pages from YouTube, SoundCloud, Bandcamp and many other sites play too.");
+                return await WebSource.OpenAsync(url, YtDlp.Default, ct);
+            }
+
             // A file on a server (a known length and range support, not a station): open it as a seekable file.
             var length = response.Content.Headers.ContentLength;
             var ranges = response.Headers.AcceptRanges.Contains("bytes");

@@ -16,20 +16,26 @@ public sealed class FfmpegDecoder : IAudioDecoder
     private readonly string _path;
     private readonly string _ffmpeg;
     private readonly bool _isUrl;
+    private readonly IReadOnlyDictionary<string, string>? _headers;
     private Process? _process;
     private Stream? _output;
     private byte[] _bytes = [];
     private int _carry; // bytes of a partial sample left over from the last read
 
     /// <param name="probe">For a URL: ask ffprobe for the length (a file on a server). Streams have none.</param>
-    public FfmpegDecoder(string path, bool probe = false)
+    /// <param name="duration">The length when it's already known (yt-dlp says), instead of probing.</param>
+    /// <param name="headers">HTTP headers the server wants (yt-dlp says); the address is then read in 1 MB requests,
+    /// since YouTube slows one long request down to playing speed.</param>
+    public FfmpegDecoder(string path, bool probe = false, TimeSpan? duration = null, IReadOnlyDictionary<string, string>? headers = null)
     {
         _path = path;
+        _headers = headers;
         _ffmpeg = Find("ffmpeg") ??
             throw new NotSupportedException($"'{Path.GetExtension(path)}' files need ffmpeg, which isn't installed (or isn't on the PATH).");
         _isUrl = OmarchyAmp.Core.PlaylistFiles.IsUrl(path);
         // Probing a URL would mean a second connection (and streams have no length anyway).
-        TotalFrames = (!_isUrl || probe) && ProbeDuration(path) is { } seconds ? (long)(seconds * Rate) : null;
+        TotalFrames = duration is { } known ? (long)(known.TotalSeconds * Rate)
+            : (!_isUrl || probe) && ProbeDuration(path) is { } seconds ? (long)(seconds * Rate) : null;
         Start(0);
     }
 
@@ -77,8 +83,19 @@ public sealed class FfmpegDecoder : IAudioDecoder
         };
         foreach (var arg in new[] { "-nostdin", "-hide_banner", "-loglevel", "error" }) info.ArgumentList.Add(arg);
         if (_isUrl)
-            foreach (var arg in new[] { "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5", "-user_agent", "AVAOmarchyAMP/0.1" })
+        {
+            var agent = _headers is not null && _headers.TryGetValue("User-Agent", out var ua) ? ua
+                : $"{OmarchyAmp.Core.MusicLibrary.ClientName}/{OmarchyAmp.Core.MusicLibrary.ClientVersion}";
+            foreach (var arg in new[] { "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5", "-user_agent", agent })
                 info.ArgumentList.Add(arg);
+            if (_headers is not null)
+            {
+                var extra = string.Concat(_headers.Where(h => !h.Key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase))
+                    .Select(h => $"{h.Key}: {h.Value}\r\n"));
+                if (extra.Length > 0) { info.ArgumentList.Add("-headers"); info.ArgumentList.Add(extra); }
+                if (ChunkedRequests.Value) { info.ArgumentList.Add("-request_size"); info.ArgumentList.Add("1048576"); }
+            }
+        }
         if (seconds > 0) { info.ArgumentList.Add("-ss"); info.ArgumentList.Add(seconds.ToString("0.###", CultureInfo.InvariantCulture)); }
         foreach (var arg in new[] { "-i", _path, "-vn", "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "2", "-ar", "44100", "-" })
             info.ArgumentList.Add(arg);
@@ -101,6 +118,26 @@ public sealed class FfmpegDecoder : IAudioDecoder
         _output = null;
     }
 
+    /// <summary>Whether this ffmpeg can read HTTP in pieces (-request_size, new in ffmpeg 8).</summary>
+    private static readonly Lazy<bool> ChunkedRequests = new(() =>
+    {
+        try
+        {
+            var info = new ProcessStartInfo(Find("ffmpeg")!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+            foreach (var arg in new[] { "-hide_banner", "-h", "protocol=http" }) info.ArgumentList.Add(arg);
+            using var p = Process.Start(info);
+            if (p is null) return false;
+            _ = p.StandardError.ReadToEndAsync(); // keep the pipe drained
+            var text = p.StandardOutput.ReadToEnd();
+            p.WaitForExit(5000);
+            return text.Contains("-request_size", StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
+    });
+
     private static double? ProbeDuration(string path)
     {
         if (Find("ffprobe") is not { } ffprobe) return null;
@@ -121,20 +158,7 @@ public sealed class FfmpegDecoder : IAudioDecoder
         }
     }
 
-    /// <summary>The full path of a program on the PATH, or null.</summary>
-    internal static string? Find(string program)
-    {
-        var names = OperatingSystem.IsWindows() ? new[] { program + ".exe" } : [program];
-        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).ToList();
-        if (OperatingSystem.IsMacOS()) dirs.AddRange(["/opt/homebrew/bin", "/usr/local/bin"]);
-        foreach (var dir in dirs)
-            foreach (var name in names)
-            {
-                var full = Path.Combine(dir, name);
-                if (File.Exists(full)) return full;
-            }
-        return null;
-    }
+    internal static string? Find(string program) => OmarchyAmp.Core.Programs.Find(program);
 
     public void Dispose() => Stop();
 }
