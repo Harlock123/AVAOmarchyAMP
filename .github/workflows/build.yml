@@ -101,6 +101,14 @@ jobs:
           merge-multiple: true
           # The builds were uploaded as their own .zip/.tar.gz files: keep them that way.
           skip-decompress: true
+      # The user guide goes out with every release, as it was committed (docs/manual/build.sh makes it).
+      - uses: actions/checkout@v7
+        with:
+          path: source
+          sparse-checkout: docs/manual/AVAOmarchyAMP-User-Guide.pdf
+          sparse-checkout-cone-mode: false
+      - name: Add the user guide
+        run: cp source/docs/manual/AVAOmarchyAMP-User-Guide.pdf artifacts/
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -108,7 +116,7 @@ jobs:
         run: |
           # Retry GitHub API calls a few times: a transient error must not leave a half-done release.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
-          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar and run AVAOmarchyAMP (AVAOmarchyAMP.exe on Windows)."
+          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar and run AVAOmarchyAMP (AVAOmarchyAMP.exe on Windows). The user guide is AVAOmarchyAMP-User-Guide.pdf."
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "AVAOmarchyAMP $GITHUB_REF_NAME" --generate-notes
           elif gh release view latest >/dev/null 2>&1; then
