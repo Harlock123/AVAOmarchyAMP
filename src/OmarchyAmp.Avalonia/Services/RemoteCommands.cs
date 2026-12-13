@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using OmarchyAmp.Avalonia.Controls;
 using OmarchyAmp.Avalonia.ViewModels;
 using OmarchyAmp.Core;
+using OmarchyAmp.Core.Plugins;
 
 namespace OmarchyAmp.Avalonia.Services;
 
@@ -12,9 +13,105 @@ namespace OmarchyAmp.Avalonia.Services;
 /// </summary>
 public sealed class RemoteCommands(MainViewModel vm)
 {
-    /// <summary>For <see cref="RemoteServer"/>: runs the request on the UI thread.</summary>
+    /// <summary>The plugins, for the <c>plugins</c> commands (null until the app starts them).</summary>
+    public PluginHost? Plugins { get; set; }
+
+    /// <summary>
+    /// For <see cref="RemoteServer"/>: runs the request on the UI thread, except the plugins
+    /// commands, which run off it (a starting plugin may itself ask the player something).
+    /// </summary>
     public Task<RemoteResponse> HandleAsync(RemoteRequest request) =>
-        Dispatcher.UIThread.InvokeAsync(() => Execute(request)).GetTask();
+        request.Command == "plugins"
+            ? Task.Run(() => PluginCommand(request.Args))
+            : Dispatcher.UIThread.InvokeAsync(() => Execute(request)).GetTask();
+
+    // ---- plugins ------------------------------------------------------------------------------
+
+    /// <summary><c>plugins [list|enable ID|disable ID|reload|call ID CMD ARGS|set ID KEY VALUE|logs [ID]|folder]</c>.</summary>
+    public async Task<RemoteResponse> PluginCommand(IReadOnlyList<string> args)
+    {
+        if (Plugins is not { } host) return RemoteResponse.Error("Plugins haven't started yet.");
+        var verb = args.Count > 0 ? args[0].ToLowerInvariant() : "list";
+        string Arg(int i, string what) => args.Count > i ? args[i] : throw new RemoteException($"plugins {verb} needs {what}.");
+        try
+        {
+            switch (verb)
+            {
+                case "list":
+                    return new RemoteResponse(true, host.Plugins.Count == 0 ? $"No plugins in {host.Folder}." : null,
+                        Items: host.Plugins.Count == 0 ? null : new JsonArray(host.Plugins.Select(p => (JsonNode)Describe(p)).ToArray()));
+                case "enable":
+                {
+                    var info = host.Enable(Arg(1, "a plugin's id"));
+                    var can = info.Manifest!.Permissions.Select(p => PluginManifest.KnownPermissions[p]).ToList();
+                    var allowed = can.Count == 0 ? "It needs no permissions." : $"It may {string.Join(", ", can)}.";
+                    return info.State == PluginState.Running
+                        ? new RemoteResponse(true, $"Turned on {info.Name}. {allowed}")
+                        : RemoteResponse.Error($"{info.Name} didn't start: {info.Problem}");
+                }
+                case "disable":
+                    return new RemoteResponse(true, $"Turned off {host.Disable(Arg(1, "a plugin's id")).Name}.");
+                case "reload":
+                    host.LoadAll();
+                    var running = host.Plugins.Count(p => p.State == PluginState.Running);
+                    var failed = host.Plugins.Where(p => p.State is PluginState.Failed or PluginState.NeedsApproval).Select(p => $"{p.Id} ({p.Problem})").ToList();
+                    return new RemoteResponse(true, $"{MusicLibrary.Count(running, "plugin")} running." + (failed.Count > 0 ? $" Not started: {string.Join("; ", failed)}" : ""));
+                case "call":
+                {
+                    var result = await host.RunCommandAsync(Arg(1, "a plugin's id"), Arg(2, "a command"), args.Skip(3).ToList());
+                    var text = result switch
+                    {
+                        null => "Done.",
+                        JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String => v.GetValue<string>(),
+                        _ => result.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }),
+                    };
+                    return new RemoteResponse(true, text);
+                }
+                case "set":
+                {
+                    var id = Arg(1, "a plugin's id");
+                    var key = Arg(2, "a setting's name");
+                    var info = host.Plugins.FirstOrDefault(p => p.Id == id) ?? throw new RemoteException($"There's no plugin called \u201c{id}\u201d.");
+                    var fields = info.Manifest?.Fields ?? [];
+                    var field = fields.FirstOrDefault(f => f.Key == key)
+                                ?? throw new RemoteException(fields.Count == 0 ? $"{info.Name} has no settings." : $"{info.Name}'s settings are: {string.Join(", ", fields.Select(f => f.Key))}.");
+                    host.SetConfig(id, key, string.Join(' ', args.Skip(3)));
+                    return new RemoteResponse(true, $"Set {info.Name}'s {field.Label}.");
+                }
+                case "logs":
+                    var lines = host.RecentLog(args.Count > 1 ? args[1] : null);
+                    return new RemoteResponse(true, lines.Count == 0 ? "Nothing logged yet." : null,
+                        Items: lines.Count == 0 ? null : new JsonArray(lines.TakeLast(50).Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()));
+                case "folder":
+                    return new RemoteResponse(true, host.Folder);
+                default:
+                    return RemoteResponse.Error($"plugins takes list, enable, disable, reload, call, set, logs or folder, not \u201c{args[0]}\u201d.");
+            }
+        }
+        catch (Exception ex) when (ex is PluginException or RemoteException)
+        {
+            return RemoteResponse.Error(ex.Message);
+        }
+    }
+
+    /// <summary>A plugin as <c>plugins list --json</c> shows it.</summary>
+    public static JsonObject Describe(PluginInfo p)
+    {
+        var o = new JsonObject
+        {
+            ["id"] = p.Id, ["name"] = p.Name, ["state"] = p.State.ToString().ToLowerInvariant() switch { "needsapproval" => "changed", var x => x },
+            ["enabled"] = p.Enabled,
+        };
+        if (p.Manifest is { } m)
+        {
+            if (m.Version.Length > 0) o["version"] = m.Version;
+            if (m.Description.Length > 0) o["description"] = m.Description;
+            o["permissions"] = new JsonArray(m.Permissions.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+        }
+        if (p.Commands.Count > 0) o["commands"] = new JsonArray(p.Commands.Select(x => (JsonNode?)JsonValue.Create(x)).ToArray());
+        if (p.Problem is { } problem) o["problem"] = problem;
+        return o;
+    }
 
     /// <summary>Runs one command (on the UI thread); a refusal comes back as an error answer.</summary>
     public RemoteResponse Execute(RemoteRequest request)
@@ -32,6 +129,8 @@ public sealed class RemoteCommands(MainViewModel vm)
         {
             case "status":
                 break;
+            case "plugins":
+                return PluginCommand(args).GetAwaiter().GetResult();
             case "play":
                 if (args.Count > 0)
                 {

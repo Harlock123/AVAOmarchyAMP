@@ -132,9 +132,13 @@
         <Button Classes="small" Content="+ Folder" Click="OnOpenFolder" />
         <Button Classes="small" Content="Clear" Command="{Binding ClearPlaylistCommand}" />
       </StackPanel>
-      <Button x:Name="ThemeButton" Grid.Column="2" Classes="small" Content="{Binding ThemeChoice, StringFormat=Theme: {0}}"
-              Click="OnChooseTheme"
-              ToolTip.Tip="Choose the colours: System follows Omarchy's theme, or your computer's light or dark setting (T: next theme)" />
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+        <Button x:Name="PluginsButton" Classes="small" Content="Plugins" Click="OnPlugins"
+                ToolTip.Tip="Lua plugins: turn them on or off, and their settings" />
+        <Button x:Name="ThemeButton" Classes="small" Content="{Binding ThemeChoice, StringFormat=Theme: {0}}"
+                Click="OnChooseTheme"
+                ToolTip.Tip="Choose the colours: System follows Omarchy's theme, or your computer's light or dark setting (T: next theme)" />
+      </StackPanel>
     </Grid>
 
     <!-- The playlist and the radio share this space; the two buttons switch between them. -->

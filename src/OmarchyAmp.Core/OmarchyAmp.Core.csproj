@@ -1,9 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Playlist, spectrum analysis and theme reading: no audio device, no UI. -->
+  <!-- Playlist, spectrum analysis, theme reading, servers, the control socket and plugins: no audio device, no UI. -->
   <PropertyGroup>
     <RootNamespace>OmarchyAmp.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="OmarchyAmp.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Lua plugins: Lua 5.2 in managed code, so no native library per platform. -->
+    <PackageReference Include="MoonSharp" />
   </ItemGroup>
 </Project>

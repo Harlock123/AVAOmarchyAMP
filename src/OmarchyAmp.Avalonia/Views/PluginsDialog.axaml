@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:OmarchyAmp.Avalonia.ViewModels"
+        x:Class="OmarchyAmp.Avalonia.Views.PluginsDialog"
+        x:DataType="vm:PluginsViewModel"
+        Title="Plugins"
+        Width="660" Height="460" MinWidth="480" MinHeight="320"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource AmpBackground}"
+        Foreground="{DynamicResource AmpForeground}">
+  <Grid Margin="14" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+    <StackPanel Spacing="2">
+      <TextBlock Text="Plugins" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AmpBright}" />
+      <TextBlock FontSize="11" Foreground="{DynamicResource AmpDim}" TextWrapping="Wrap"
+                 Text="Lua scripts that react to what's playing. Each is a folder in the plugins folder; turning one on approves it as it is now, with the permissions it asks for. If its files change, it waits to be turned on again." />
+    </StackPanel>
+
+    <Grid Grid.Row="1" ColumnDefinitions="210,*" ColumnSpacing="12">
+      <Border BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+        <Panel>
+          <ListBox x:Name="PluginList" Classes="playlist" ItemsSource="{Binding Plugins}" SelectedItem="{Binding Selected}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:PluginItem">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Classes.current="{Binding IsRunning}" />
+                    <TextBlock Text="{Binding StateText}" FontSize="10" Foreground="{DynamicResource AmpDim}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <CheckBox Grid.Column="1" IsChecked="{Binding Enabled}" IsEnabled="{Binding CanEnable}" VerticalAlignment="Center"
+                            ToolTip.Tip="On or off" MinWidth="0" Padding="0" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock IsVisible="{Binding IsEmpty}" Margin="12" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource AmpDim}" VerticalAlignment="Center"
+                     Text="No plugins yet. Put a plugin's folder in the plugins folder, then press Reload." />
+        </Panel>
+      </Border>
+
+      <ScrollViewer Grid.Column="1" DataContext="{Binding Selected}" x:DataType="vm:PluginItem" IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Spacing="8">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AmpBright}" />
+            <TextBlock Text="{Binding Version}" FontSize="11" Foreground="{DynamicResource AmpDim}" VerticalAlignment="Bottom" />
+          </StackPanel>
+          <TextBlock Text="{Binding Description}" IsVisible="{Binding HasDescription}" TextWrapping="Wrap" FontSize="12" />
+          <TextBlock Text="{Binding PermissionsText}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource AmpAccent}" />
+          <TextBlock Text="{Binding Problem}" IsVisible="{Binding HasProblem}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource AmpAccent}" FontWeight="SemiBold" />
+          <SelectableTextBlock Text="{Binding CommandsText}" IsVisible="{Binding HasCommands}" TextWrapping="Wrap" FontSize="11"
+                               FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource AmpDim}" />
+
+          <StackPanel Spacing="6" IsVisible="{Binding HasFields}">
+            <TextBlock Text="Settings" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
+            <ItemsControl ItemsSource="{Binding Fields}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PluginFieldItem">
+                  <Grid ColumnDefinitions="120,*" Margin="0,0,0,6">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontSize="12" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                    <TextBox Grid.Column="1" Classes="amp" Text="{Binding Value}" PasswordChar="{Binding PasswordChar}"
+                             LostFocus="OnFieldLostFocus" KeyDown="OnFieldKeyDown" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <TextBlock Text="Recent log" FontSize="12" FontWeight="SemiBold" Margin="0,4,0,0" />
+          <Border BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="4" Padding="6">
+            <SelectableTextBlock Text="{Binding Log}" TextWrapping="Wrap" FontSize="10" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource AmpDim}" />
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6">
+      <Button Classes="small" Content="Open folder" Click="OnOpenFolder" ToolTip.Tip="{Binding Folder}" />
+      <Button Grid.Column="1" Classes="small" Content="Reload" Command="{Binding ReloadCommand}" IsEnabled="{Binding !Busy}"
+              ToolTip.Tip="Look in the plugins folder again and restart the plugins that are on" />
+      <TextBlock Grid.Column="2" Text="{Binding Message}" VerticalAlignment="Center" FontSize="11" TextTrimming="CharacterEllipsis"
+                 Foreground="{DynamicResource AmpDim}" ToolTip.Tip="{Binding Message}" />
+      <Button Grid.Column="3" Classes="small" Content="Close" IsCancel="True" IsDefault="True" Click="OnClose" MinWidth="70" />
+    </Grid>
+  </Grid>
+</Window>

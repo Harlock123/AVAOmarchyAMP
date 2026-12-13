@@ -73,6 +73,8 @@ jobs:
         run: |
           mkdir -p artifacts
           cp LICENSE THIRD-PARTY-NOTICES.md README.md publish/${{ matrix.rid }}/
+          # The licences the notices point to, and the example plugins (with their README).
+          cp -r docs/licenses plugins publish/${{ matrix.rid }}/
           name="AVAOmarchyAMP-${{ matrix.rid }}"
           cd publish/${{ matrix.rid }}
           if [[ "${{ matrix.rid }}" == win-* ]]; then

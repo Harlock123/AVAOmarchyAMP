@@ -185,6 +185,36 @@ public sealed class ManualShots
             picker.Close();
             Settle();
 
+            // The Plugins dialog, with the examples from plugins/ and two of them on.
+            var pluginRoot = Path.Combine(music, "plugins");
+            var examples = AppContext.BaseDirectory;
+            while (!Directory.Exists(Path.Combine(examples, "plugins", "hello"))) examples = Path.GetDirectoryName(examples)!;
+            foreach (var example in Directory.GetDirectories(Path.Combine(examples, "plugins")))
+            {
+                var target = Directory.CreateDirectory(Path.Combine(pluginRoot, Path.GetFileName(example))).FullName;
+                foreach (var file in Directory.GetFiles(example)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+            }
+            using (var plugins = new OmarchyAmp.Core.Plugins.PluginHost(pluginRoot, music,
+                       [new OmarchyAmp.Core.Plugins.PluginSetting { Id = "listenbrainz", Config = new Dictionary<string, string> { ["token"] = "5f2c9d1e-8a7b-4c3d-9e1f-0a2b3c4d5e6f" } }],
+                       new FakePluginPlayer(), new HttpClient(new FakeHttp())))
+            {
+                plugins.LoadAll();
+                plugins.Enable("hello");
+                plugins.Enable("listenbrainz");
+                plugins.Raise("track.change", new System.Text.Json.Nodes.JsonObject { ["name"] = "Harbour Lights - Night Drive", ["artist"] = "Harbour Lights", ["title"] = "Night Drive", ["duration"] = 221.0, ["live"] = false });
+                var scrobble = new System.Text.Json.Nodes.JsonObject { ["name"] = "Harbour Lights - Night Drive", ["artist"] = "Harbour Lights", ["title"] = "Night Drive", ["duration"] = 221.0, ["live"] = false, ["played_secs"] = 111 };
+                plugins.Raise("track.scrobble", scrobble);
+                for (var i = 0; i < 100 && !plugins.RecentLog("listenbrainz").Any(l => l.Contains("scrobbled")); i++) Thread.Sleep(20);
+                var pluginsVm = new PluginsViewModel(plugins);
+                pluginsVm.Selected = pluginsVm.Plugins.First(p => p.Id == "listenbrainz");
+                var dialog = new PluginsDialog(pluginsVm);
+                dialog.Show(w);
+                Settle(10);
+                Shot(dialog, dir, "plugins");
+                dialog.Close();
+                Settle();
+            }
+
             foreach (var name in new[] { "Catppuccin Latte", "Nord", "Dracula", "Gruvbox Light", "High Contrast Dark", "Solarized Light" })
             {
                 vm.ThemeChoice = name;

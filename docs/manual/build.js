@@ -162,7 +162,7 @@ TableOf(["System", "Build", "To run"], [
   ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Run `AVAOmarchyAMP`. The first time, macOS may ask you to allow it in System Settings › Privacy & Security."],
   ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`."],
 ], [2400, 2600, 4360]);
-P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 16 shows how to make the single-file builds.");
+P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 17 shows how to make the single-file builds.");
 H2("The window");
 P("The window opens with an empty playlist and a hint.");
 Img("start.png", "AVAOmarchyAMP when it starts: nothing to play yet.", 3.9);
@@ -171,7 +171,7 @@ Bullets([
   "**The player**: the clock and state on the left, the visualizer on the right; the track's name and details; the seek bar; the transport buttons, volume and the **Open** button; and a row of switches: **Shuffle**, **Repeat**, **EQ**, **Mono** and the speed.",
   "**The equalizer**, when it is shown (chapter 6).",
   "**The Playlist, Radio, Library and Web tabs**, which share the space below.",
-  "**The bottom bar**: what just happened on the left, and on the right the playlist's **+ Files**, **+ Folder** and **Clear** buttons and the **Theme** button.",
+  "**The bottom bar**: what just happened on the left, and on the right the playlist's **+ Files**, **+ Folder** and **Clear** buttons, and the **Plugins** and **Theme** buttons.",
 ]);
 Note("Tiling desktops such as Omarchy's Hyprland can make the window short. Then the window scrolls, and the playlist or the radio keeps a usable height.");
 H2("Adding music");
@@ -426,7 +426,7 @@ TableOf(["Action", "Result"], [
 
 H1("Settings and the command line");
 H2("What it remembers");
-P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations, your music servers and the Web tab's site are saved a second after you change them, and when the app closes, in `settings.json`:");
+P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations, your music servers, the Web tab's site and which plugins are on (with their settings) are saved a second after you change them, and when the app closes, in `settings.json`:");
 TableOf(["System", "Folder"], [
   ["Linux and macOS", "`~/.config/AVAOmarchyAMP`"],
   ["Windows", "`%APPDATA%\\AVAOmarchyAMP`"],
@@ -461,12 +461,73 @@ TableOf(["Command", "What it does"], [
   ["`vis bars`, `vis scope`, `vis off`, `vis next`", "The visualizer."],
   ["`queue PATHS…`, `open PATHS…`", "Add files, folders or addresses to the playlist; `open` also plays the first now."],
   ["`clear`, `playlist`", "Empty the playlist, or list it with the playing track marked."],
+  ["`plugins` …", "List, turn on, set up and run plugins (chapter 16)."],
   ["`help`, `version`", "The list of commands, or the version."],
 ], [3800, 5560]);
 P("Add `--json` to any command for the player's answer as JSON, for scripts. The program ends with 0 when it's done, 1 when the player refuses (the reason is printed), 2 for a mistake in the command, and 3 when no player is running.");
 P("A key binding on Omarchy's Hyprland, for example, in `~/.config/hypr/bindings.conf`:");
 Code(["bind = , XF86AudioPlay, exec, AVAOmarchyAMP toggle", "bind = , XF86AudioNext, exec, AVAOmarchyAMP next"]);
 Note("The player listens on `player.sock` beside `settings.json`, which only your account can open: one line of JSON in (`{\"version\":1,\"command\":\"next\",\"args\":[]}`) and one out, so other programs can use it too. On Windows (10 or later) the answer is printed after the prompt comes back, because the app isn't a console program.");
+
+H1("Plugins");
+P("Plugins are small Lua scripts that react to what the player does. One can show a message when a track starts, scrobble what you play to ListenBrainz, post each track to a web address, or fade the music out on a sleep timer. Four examples come with the app, in its `plugins` folder; anyone can write more.");
+H2("Turning one on");
+P("Plugins live in a `plugins` folder beside `settings.json` (chapter 15), one folder each. Copy a plugin's folder there, then press **Plugins** (bottom right, beside Theme).");
+Img("plugins.png", "The Plugins dialog: Hello and ListenBrainz are on, and ListenBrainz's token is filled in.", 5.2);
+Bullets([
+  "**The list** shows each plugin and whether it is running. Tick one to turn it on, untick it to turn it off.",
+  "**On the right**: what the plugin does, what it is allowed to do, its settings, and the last lines of its log, which is where its errors appear.",
+  "**Open folder** opens the plugins folder. **Reload** looks in it again (for a plugin you've just copied in) and restarts the ones that are on.",
+]);
+P("A setting is saved when you leave its box or press Enter; the plugin restarts to read it. A secret setting, such as a token, shows as dots.");
+H2("What a plugin may do");
+P("Every plugin can see what's playing, show messages in the bottom bar, keep its own notes and use timers. Anything more must be asked for in its `plugin.json`, and is shown in the dialog before you turn it on:");
+TableOf(["Permission", "Lets it"], [
+  ["`control`", "Play, pause, skip, change the volume, the playlist and the other settings, as the commands in chapter 15 do."],
+  ["`http`", "Use the internet: send to and read from web addresses."],
+  ["`notify`", "Show desktop notifications."],
+], [2400, 6960]);
+P("Turning a plugin on approves it as it is at that moment. If any of its files change afterwards, it doesn't run until you turn it on again, so an update can't quietly gain new behaviour.");
+Note("Plugins run in a sandbox: they can't open files, start programs or load other code, and reach the player and the internet only through what the app gives them. Each runs on its own, so a slow or broken plugin doesn't hold up the music. One that runs for more than 5 seconds without a break is stopped until you reload it.");
+H2("The examples");
+TableOf(["Plugin", "What it does"], [
+  ["**Hello**", "Shows what's playing in the bottom bar and counts the tracks you've started. Needs no permissions; the one to copy when writing your own."],
+  ["**Sleep timer**", "`AVAOmarchyAMP plugins call sleep-timer start 30` fades the music out and stops it after 30 minutes; `status` and `cancel` too. Needs `control`."],
+  ["**ListenBrainz**", "Scrobbles to ListenBrainz: \u201cplaying now\u201d when a track starts, and a listen once you've heard half of it or 4 minutes. Paste your user token (listenbrainz.org, Settings) into its settings. Needs `http`."],
+  ["**Webhook**", "Posts each new track, and each stop, as JSON to an address you set: a home-automation hook, a chat bot or a page of your own. Needs `http`."],
+], [2200, 7160]);
+P("ListenBrainz only counts tracks whose names say who they're by, \u201cArtist - Title\u201d, which is how most music files are named, and skips radio.");
+H2("From a terminal");
+Code([
+  "$ AVAOmarchyAMP plugins",
+  "\u25CF hello         running   Hello 1.0",
+  "\u25CB sleep-timer   off       Sleep timer 1.0",
+  "$ AVAOmarchyAMP plugins enable sleep-timer",
+  "Turned on Sleep timer. It may control playback, the playlist and settings.",
+  "$ AVAOmarchyAMP plugins call sleep-timer start 30",
+  "Stopping in 30 minutes.",
+]);
+TableOf(["Command", "What it does"], [
+  ["`plugins`, `plugins list`", "Each plugin, whether it's running, and any problem."],
+  ["`plugins enable ID`, `plugins disable ID`", "Turn one on (approving it as it is) or off."],
+  ["`plugins set ID KEY VALUE`", "Change a setting, such as `plugins set webhook url https://…`."],
+  ["`plugins call ID COMMAND …`", "Run one of a plugin's commands and print its answer."],
+  ["`plugins reload`", "Look in the folder again and restart the plugins that are on."],
+  ["`plugins logs [ID]`", "The plugins' recent log, or one plugin's."],
+  ["`plugins folder`", "Where the plugins folder is."],
+], [3800, 5560]);
+H2("Writing one");
+P("A plugin is a folder named for its id (small letters, digits and dashes), holding `plugin.json` (its name, description, permissions and settings) and `main.lua`. The script registers what it handles:");
+Code([
+  'amp.on("track.change", function(track)',
+  '  amp.message("Now playing: " .. track.name)',
+  "end)",
+  "",
+  'amp.command("hello", function(args)',
+  '  return "Hello, " .. (args[1] or "world")',
+  "end)",
+]);
+P("The events include `track.change`, `track.scrobble`, `playback.state`, `playback.stop`, `queue.end`, `stream.title`, `player.volume` and `player.mode`. `plugins/README.md` in the source (and in each download) lists every event and every `amp` call, with the limits.");
 
 H1("Building it yourself");
 P("You need the .NET 10 SDK. From a copy of the source:");
@@ -505,6 +566,10 @@ H3("A video won't play, or a search fails.");
 P("The message comes from yt-dlp. A private, removed or age-restricted video can't be played. For anything else, update yt-dlp (`yt-dlp -U`), since the sites change.");
 H3("The theme doesn't follow my desktop.");
 P("Make sure the theme is **System** (the Theme button says which). On Linux outside Omarchy it reads the desktop's settings portal and then GNOME's setting; where neither says, it is dark. Choose Light or Dark yourself if yours says nothing.");
+H3("A plugin says it changed, and won't start.");
+P("Its files changed after you turned it on (an update, or your own edit). Look at what changed if you didn't change it yourself, then turn it on again in Plugins to approve it as it is now.");
+H3("A plugin stopped, or isn't doing anything.");
+P("Open Plugins and choose it: the reason is shown under its description, and errors, with the line they happened on, are in its log (also `AVAOmarchyAMP plugins logs ID`). Fix it, then press Reload.");
 H3("The window is too short.");
 P("Tiling desktops can make it short; it then scrolls. Make it taller, or hide the equalizer, to see more.");
 

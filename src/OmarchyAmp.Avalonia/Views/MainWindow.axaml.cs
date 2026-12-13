@@ -87,6 +87,13 @@ public sealed partial class MainWindow : Window
         if (chosen is not null) vm.ThemeChoice = chosen;
     }
 
+    /// <summary>The Plugins button: the plugins, on or off, and their settings.</summary>
+    private async void OnPlugins(object? sender, RoutedEventArgs e)
+    {
+        if (Vm?.PluginHost is not { } host) { if (Vm is { } vm) vm.Status = "Plugins are still starting."; return; }
+        await new PluginsDialog(new PluginsViewModel(host)).ShowDialog(this);
+    }
+
     /// <summary>T: the next theme in the menu's order (back to System after the last).</summary>
     private void NextTheme()
     {

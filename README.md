@@ -59,7 +59,11 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 - **A control CLI**, as cliamp has: `AVAOmarchyAMP next`, `status`, `volume +5`, `seek 1:30`,
   `open song.flac` and more control the running player from a terminal, a script or a key
   binding. Files given while it runs go to that player instead of opening a second window.
-- **Themes**: the **Theme** button (bottom right) opens a picker showing every theme as a card in
+- **Lua plugins**, as cliamp has: scripts that react to tracks starting, scrobbles, stops and
+  volume changes, with permissions you approve (control, http, notify), a sandbox, their own
+  settings and commands. Four examples come with it: a status message, a sleep timer, a
+  ListenBrainz scrobbler and a webhook.
+- **Themes**: the **Theme** button (bottom right, beside **Plugins**) opens a picker showing every theme as a card in
   its own colours; click one to try it on the whole app, then OK to keep it or Cancel to go back.
   **T** steps to the next theme without the picker. **System**, the
   default, wears your Omarchy theme (`~/.local/state/omarchy/current/theme/colors.toml`) and follows
@@ -94,7 +98,7 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 
 Click the clock to switch between elapsed and remaining time.
 
-Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers and the Web tab's site are remembered in
+Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers, the Web tab's site and which plugins are on are remembered in
 `~/.config/AVAOmarchyAMP/settings.json` (`%APPDATA%\AVAOmarchyAMP` on Windows).
 
 ## Control it from a terminal
@@ -136,12 +140,37 @@ answer prints after the prompt returns, since the app isn't a console program.
 |---|---|
 | ![A YouTube search in the Web tab](docs/manual/images/web.png) | ![A playlist opened from the search](docs/manual/images/web-playlist.png) |
 
+| Plugins |
+|---|
+| ![The Plugins dialog, with ListenBrainz selected](docs/manual/images/plugins.png) |
+
 | The theme picker | Catppuccin Latte | Nord |
 |---|---|---|
 | ![The theme picker](docs/manual/images/theme-picker.png) | ![Catppuccin Latte](docs/manual/images/theme-catppuccin-latte.png) | ![Nord](docs/manual/images/theme-nord.png) |
 
 The pictures are taken from the app itself by `docs/manual/build.sh`, which also builds the user
 guide (it needs Node, ImageMagick and LibreOffice). The music in them is made up for the pictures.
+
+## Plugins
+
+Plugins are Lua scripts that react to what's playing: scrobble to ListenBrainz, post to a
+webhook, fade out on a sleep timer, or anything you write. Each is a folder in
+`~/.config/AVAOmarchyAMP/plugins`; the **Plugins** button (or `AVAOmarchyAMP plugins`) lists them,
+turns them on and holds their settings.
+
+```bash
+AVAOmarchyAMP plugins                          # ● hello  running  Hello 1.0 …
+AVAOmarchyAMP plugins enable listenbrainz      # approves it as it is, with what it asks for
+AVAOmarchyAMP plugins set listenbrainz token 5f2c…
+AVAOmarchyAMP plugins call sleep-timer start 30
+AVAOmarchyAMP plugins logs
+```
+
+A plugin can only do what its `plugin.json` asks for and you approved: `control` (the player),
+`http` (the web) and `notify` (desktop notifications). It runs sandboxed (no files, programs or
+`require`), on its own thread, and is stopped if a handler runs for more than 5 seconds. If its
+files change, it waits to be approved again. [plugins/README.md](plugins/README.md) describes
+writing one, and has four examples to start from.
 
 ## Build and run
 
@@ -163,7 +192,8 @@ every one of them.)
 
 ## Roadmap
 
-Following cliamp: Lua plugins.
+cliamp's feature list is covered. Next: plugins in WebAssembly as well as Lua (the host calls are
+already named and pass JSON, so a second runtime can sit behind the same `amp` interface).
 
 ## Licence
 

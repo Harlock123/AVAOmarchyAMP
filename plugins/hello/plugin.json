@@ -1,0 +1,9 @@
+{
+  "name": "Hello",
+  "version": "1.0",
+  "description": "The smallest useful plugin: says what's playing in the status bar, and counts the tracks you've heard.",
+  "permissions": [],
+  "fields": [
+    { "key": "prefix", "label": "Message prefix" }
+  ]
+}

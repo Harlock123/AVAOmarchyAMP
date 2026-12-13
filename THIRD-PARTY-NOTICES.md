@@ -11,6 +11,10 @@ AVAOmarchyAMP is MIT-licensed (see LICENSE). It uses or ships with the following
 | [NLayer](https://github.com/naudio/NLayer) | MP3 decoding | MIT |
 | [NVorbis](https://github.com/NVorbis/NVorbis) | Ogg Vorbis decoding | MIT |
 | [Inter](https://rsms.me/inter/) (via Avalonia.Fonts.Inter) | UI font | SIL OFL 1.1 |
+| [MoonSharp](https://www.moonsharp.org) 2.0 | Lua interpreter for plugins | BSD 3-Clause, © 2014-2016 Marco Mastropaolo (parts based on KopiLua, © 2012 LoDC); full text in `licenses/MoonSharp-LICENSE.txt` (`docs/licenses` in the source) |
+
+The plugin examples in `plugins/` are part of AVAOmarchyAMP (MIT). `listenbrainz` talks to
+ListenBrainz (listenbrainz.org) only when you turn it on and give it your token.
 
 `ffmpeg`, when installed, is run as a separate program to decode other formats. It isn't distributed
 with AVAOmarchyAMP.

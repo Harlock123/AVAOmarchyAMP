@@ -1,0 +1,10 @@
+{
+  "name": "ListenBrainz",
+  "version": "1.0",
+  "description": "Scrobbles what you play to ListenBrainz: 'playing now' when a track starts, and a listen once you've heard half of it (or 4 minutes). Get your user token at listenbrainz.org/settings.",
+  "permissions": ["http"],
+  "fields": [
+    { "key": "token", "label": "User token", "secret": true },
+    { "key": "url", "label": "Server (optional)" }
+  ]
+}

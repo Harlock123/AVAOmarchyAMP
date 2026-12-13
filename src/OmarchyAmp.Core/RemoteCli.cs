@@ -15,7 +15,7 @@ public static class RemoteCli
     public static IReadOnlyList<string> Commands { get; } =
     [
         "play", "pause", "toggle", "stop", "next", "prev", "previous", "status", "volume", "seek", "speed",
-        "shuffle", "repeat", "mono", "eq", "theme", "vis", "queue", "open", "clear", "playlist",
+        "shuffle", "repeat", "mono", "eq", "theme", "vis", "queue", "open", "clear", "playlist", "plugins",
     ];
 
     private static readonly string[] HelpWords = ["help", "--help", "-h", "-?", "/?"];
@@ -54,6 +54,11 @@ public static class RemoteCli
           open PATH|URL...      Add to the playlist and play the first now
           clear                 Empty the playlist
           playlist              List the playlist (the playing track marked)
+          plugins [list]        The plugins, and whether each is on
+          plugins enable|disable ID
+          plugins call ID COMMAND [ARGS]
+          plugins set ID KEY VALUE
+          plugins reload|logs [ID]|folder
           help, version
 
         --json prints the player's answer as JSON. Exit codes: 0 done, 1 refused,
@@ -111,6 +116,21 @@ public static class RemoteCli
 
     private static IEnumerable<string> Lines(string command, JsonArray items)
     {
+        if (command == "plugins" && items.FirstOrDefault() is JsonObject)
+        {
+            var idWidth = items.OfType<JsonObject>().Max(p => p["id"]?.ToString().Length ?? 0);
+            foreach (var p in items.OfType<JsonObject>())
+            {
+                var state = p["state"]?.ToString() ?? "";
+                var mark = state == "running" ? "\u25cf" : "\u25cb";
+                var version = p["version"] is { } v ? $" {v}" : "";
+                yield return $"{mark} {(p["id"]?.ToString() ?? "").PadRight(idWidth)}  {state,-8}  {p["name"]}{version}";
+                if (p["description"] is { } d) yield return $"  {"".PadRight(idWidth)}  {"",-8}  {d}";
+                if (p["commands"] is JsonArray c && c.Count > 0) yield return $"  {"".PadRight(idWidth)}  {"",-8}  commands: {string.Join(", ", c)}";
+                if (p["problem"] is { } problem) yield return $"  {"".PadRight(idWidth)}  {"",-8}  ! {problem}";
+            }
+            yield break;
+        }
         if (command != "playlist")
         {
             foreach (var item in items) yield return item?.ToString() ?? "";

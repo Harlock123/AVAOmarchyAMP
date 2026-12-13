@@ -31,7 +31,10 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   address and headers), `Programs` (finds ffmpeg, ffprobe and yt-dlp), the control CLI's `Remote` (`RemoteRequest` and
   `RemoteResponse` as one line of JSON each, `RemoteControl` client and socket path, `RemoteServer`,
   `RemoteArgs` for on/off, volumes, times and speeds, `RemoteStatus` text) and `RemoteCli` (argv to
-  a request, printing, exit codes), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
+  a request, printing, exit codes), `Plugins/` (`PluginManifest` reads and checks `plugin.json` and
+  fingerprints the files, `PluginHost` finds, approves, starts and stops plugins and answers their
+  named host calls with JSON, `PluginRuntime` is what a runtime implements, and `LuaPlugin` runs one
+  in MoonSharp with the `amp` prelude), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
   `colors.toml`), `TimeText`.
 - `src/OmarchyAmp.Audio`: `IPlayer` and `OpenAlPlayer` (OpenAL Soft streaming), `NullPlayer` (no
   device), and the decoders behind `IAudioDecoder`: WAV, MP3 (NLayer), Vorbis (NVorbis), and
@@ -49,7 +52,8 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   (CommunityToolkit.Mvvm), `MainWindow` (keys, drag and drop, pickers, the 60 fps frame timer),
   `SpectrumView` (custom-drawn visualizer),
   `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `WebViewModel` (the Web tab, reusing `LibraryItem` rows), `Services/RemoteCommands` (carries out the CLI's commands on the view model, on the UI
-  thread), `Program` (a command line that is a command goes to `RemoteCli`; files while a player
+  thread; `plugins` off it), `Services/PluginBridge` (the player side of plugins' host calls, and the
+  view model's changes as plugin events), `PluginsViewModel` and `PluginsDialog` (the Plugins button), `Program` (a command line that is a command goes to `RemoteCli`; files while a player
   runs are handed to it), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
   `ThemeService` (the chosen theme to `Amp*` brushes: System = Omarchy's colors.toml, or
   `BuiltInThemes` Dark/Light from the OS setting; else a `BuiltInThemes` palette, shared with AVAERD).
@@ -59,6 +63,9 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `FakeMusicServers` are in-memory Navidrome, Jellyfin and Plex APIs, used by `MediaServerTests`
   and the Library pictures. `FakeYtDlp` answers yt-dlp's `-J` calls with made-up JSON in its real
   shape, for `YtDlpTests` and the Web pictures.
+- `plugins/`: example plugins (hello, sleep-timer, listenbrainz, webhook) and `plugins/README.md`, the
+  plugin author's reference. `PluginTests` runs each example, so keep them and the reference in step
+  with the `amp` prelude.
 - `docs/manual`: the user guide. `build.sh` takes the pictures, then `build.js` (docx) writes the
   Word file and LibreOffice the PDF. When a feature changes, update `build.js` and rebuild.
 
@@ -108,11 +115,27 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   the player's working folder differs. Every answer carries the state. Keep the JSON readable
   (`RemoteJson.Options`): people use the socket by hand. On Windows, `Program` attaches to the
   parent console because the app is a GUI program.
+- **Plugins never block the UI thread, and the UI thread never waits on a plugin.** Each plugin
+  runs on its own thread with a bounded queue; events are dropped when it falls 256 behind. A
+  plugin's player calls go through `PluginBridge`, which marshals to the UI thread and waits at
+  most 10 s, so `PluginHost.LoadAll`, `Enable`, `Disable` and `SetConfig` (which run plugin code as
+  it starts) must be called off the UI thread (`Task.Run`), as `App`, `PluginsViewModel` and the
+  `plugins` CLI command do. Time a handler spends in host calls doesn't count towards its limit
+  (5 s per handler or timer, 30 s per command); going over stops the plugin until a reload.
+- **Plugin security.** The Lua sandbox is `Preset_SoftSandbox` without `LoadMethods`: no `io`,
+  `os.execute`, `load`, `require` or `dofile`. Everything else goes through named host calls in
+  `PluginHost.Call`; check the permission (`Need`) in any new call that acts on the player, the
+  network or the desktop. Approval stores the SHA-256 fingerprint of `plugin.json` and every `.lua`
+  file; any change sets `NeedsApproval`. A host call must turn every failure into a Lua error (a
+  command must always complete its task), or a CLI caller waits forever. Parse JSON numbers from
+  the text (`PluginHost.AsDouble`): a node backed by a `long` throws on `GetValue<double>`.
+- **New runtimes** (Wasm is next) implement `PluginRuntime` and are chosen by the manifest's
+  `runtime`; the host calls and events stay the same.
 - **Short windows scroll.** Hyprland tiles windows small. `MainWindow.FitLayout` keeps the layout
   grid at least tall enough for the player, the EQ, the playlist (160 px) or radio, library and web tabs (300 px) and
   the bottom bar, and lets
   the `ScrollViewer` handle the rest.
-- **Settings** are saved one second after a change and again on `desktop.Exit` (not
+- **Settings** (including `AppSettings.Plugins`, which the host keeps and the view model saves) are saved one second after a change and again on `desktop.Exit` (not
   `ShutdownRequested`, which closing the window doesn't raise).
 - **Single-key shortcuts are ignored while a text box has focus**, so typing a station name
   doesn't toggle shuffle. Ctrl shortcuts still work.

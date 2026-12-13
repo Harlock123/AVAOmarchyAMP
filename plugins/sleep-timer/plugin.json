@@ -1,0 +1,9 @@
+{
+  "name": "Sleep timer",
+  "version": "1.0",
+  "description": "Fades the music out and stops it after a while. AVAOmarchyAMP plugins call sleep-timer start 30 (minutes), then status or cancel.",
+  "permissions": ["control"],
+  "fields": [
+    { "key": "fade", "label": "Fade (seconds)" }
+  ]
+}

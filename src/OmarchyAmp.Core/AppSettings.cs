@@ -25,6 +25,8 @@ public sealed record AppSettings
     public string? LibraryServer { get; init; }
     /// <summary>Where the Web tab searches.</summary>
     public WebSite WebSite { get; init; }
+    /// <summary>Plugins turned on (with what was approved) or off, and their settings.</summary>
+    public IReadOnlyList<Plugins.PluginSetting> Plugins { get; init; } = [];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -46,6 +48,7 @@ public sealed record AppSettings
                 Equalizer = (settings.Equalizer ?? EqualizerSettings.Flat).Clamped(),
                 MyStations = (settings.MyStations ?? []).Where(s => s is not null && PlaylistFiles.IsUrl(s.Url ?? "")).ToList(),
                 MediaServers = (settings.MediaServers ?? []).Where(s => s is not null && MediaServer.NormaliseUrl(s.Url) is not null).ToList(),
+                Plugins = (settings.Plugins ?? []).Where(p => p is not null && !string.IsNullOrEmpty(p.Id)).Select(p => p with { Config = p.Config ?? new Dictionary<string, string>() }).ToList(),
             };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)

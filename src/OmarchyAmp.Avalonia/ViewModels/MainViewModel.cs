@@ -74,7 +74,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Web.SiteChanged += ScheduleSave;
         Radio.WebPageRequested += url => { SelectedTab = 3; _ = Web.OpenAddress(url); };
         _player.TrackEnded += () => Dispatcher.UIThread.Post(OnTrackEnded);
-        _player.StreamTitleChanged += _ => Dispatcher.UIThread.Post(ShowNowPlaying);
+        _player.StreamTitleChanged += _ => Dispatcher.UIThread.Post(() => { ShowNowPlaying(); StreamTitleChanged?.Invoke(); });
+        _pluginSettings = settings.Plugins ?? [];
         _playlist.Changed += RebuildItems;
         if (!player.IsAvailable) Status = player.Problem ?? "No audio output.";
     }
@@ -170,6 +171,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleEqualizer() => EqualizerVisible = !EqualizerVisible;
 
+    /// <summary>Saves the settings a second from now (plugins' choices change outside this class).</summary>
+    public void RequestSave() => ScheduleSave();
+
     private void ScheduleSave()
     {
         if (_saveTimer is null) return; // still constructing
@@ -191,6 +195,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         MediaServers = Library.SavedServers,
         LibraryServer = Library.Server?.Name,
         WebSite = Web.Site,
+        Plugins = PluginHost?.Settings ?? _pluginSettings,
     }.Save(_settingsPath);
 
     public bool Shuffle
@@ -214,6 +219,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         set
         {
             _playlist.Repeat = value;
+            OnPropertyChanged();
             OnPropertyChanged(nameof(RepeatText));
             OnPropertyChanged(nameof(RepeatOn));
         }
@@ -242,6 +248,32 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Where it's playing from: the station, the list (album, playlist, search), or null for the playlist.</summary>
     public string? SourceName => _station?.Name ?? _stationTracks?.Source;
+
+    /// <summary>The file or address playing (or last played).</summary>
+    public string? CurrentLocation => _location;
+
+    // ---- What plugins hear about --------------------------------------------------------------
+
+    /// <summary>A track (or station) began playing.</summary>
+    public event Action? TrackStarted;
+    /// <summary>Stop was pressed (not a track ending).</summary>
+    public event Action? PlaybackStopped;
+    /// <summary>The playlist (or list) ran out.</summary>
+    public event Action? QueueEnded;
+    /// <summary>A station's "now playing" title changed.</summary>
+    public event Action? StreamTitleChanged;
+
+    /// <summary>The plugins, once the app has started them (their choices are saved with the settings).</summary>
+    public OmarchyAmp.Core.Plugins.PluginHost? PluginHost { get; set; }
+    private readonly IReadOnlyList<OmarchyAmp.Core.Plugins.PluginSetting> _pluginSettings;
+
+    /// <summary>A message in the status bar that clears itself after a while (unless something replaced it).</summary>
+    public async void ShowMessage(string text, TimeSpan duration)
+    {
+        Status = text;
+        await Task.Delay(duration);
+        if (Status == text) Status = "";
+    }
 
     public void SeekTo(TimeSpan position)
     {
@@ -355,7 +387,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void Stop() => StopPlayback();
+    private void Stop()
+    {
+        StopPlayback();
+        PlaybackStopped?.Invoke();
+    }
 
     /// <summary>Next track; on the radio, the next station in the list.</summary>
     [RelayCommand]
@@ -419,7 +455,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             next = list.Index + step;
             if (next >= count || next < 0)
             {
-                if (automatic && _playlist.Repeat == RepeatMode.Off) { StopPlayback(); return; }
+                if (automatic && _playlist.Repeat == RepeatMode.Off) { StopPlayback(); QueueEnded?.Invoke(); return; }
                 next = (next + count) % count;
             }
         }
@@ -452,12 +488,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private void ToggleShuffle() => Shuffle = !Shuffle;
 
     [RelayCommand]
-    private void CycleRepeat()
-    {
-        _playlist.Repeat = _playlist.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
-        OnPropertyChanged(nameof(RepeatText));
-        OnPropertyChanged(nameof(RepeatOn));
-    }
+    private void CycleRepeat() =>
+        Repeat = _playlist.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
 
     [RelayCommand]
     private void CycleVisualizer() =>
@@ -592,6 +624,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Status = "";
         IsPlaying = true;
         ShowNowPlaying();
+        TrackStarted?.Invoke();
     }
 
     /// <summary>The title line: the track, or the station with what it's playing now.</summary>
@@ -637,7 +670,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (_station is not null) { StopPlayback(); return; }
         if (_stationTracks is not null) { StepStationTrack(+1, automatic: true); return; }
         if (_playlist.Next(automatic: true) is { } track) Start(track);
-        else StopPlayback();
+        else
+        {
+            StopPlayback();
+            QueueEnded?.Invoke();
+        }
     }
 
     // ---- Per-frame ------------------------------------------------------------------------

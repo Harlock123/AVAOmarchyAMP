@@ -1,0 +1,9 @@
+{
+  "name": "Webhook",
+  "version": "1.0",
+  "description": "Posts each new track (and stops) as JSON to an address you choose: a home-automation hook, a chat bot, a 'now playing' page.",
+  "permissions": ["http"],
+  "fields": [
+    { "key": "url", "label": "Post to" }
+  ]
+}
