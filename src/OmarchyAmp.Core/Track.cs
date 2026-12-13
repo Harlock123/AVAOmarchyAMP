@@ -17,7 +17,7 @@ public sealed class Track
     /// <summary>A full file path, or the stream's URL.</summary>
     public string Path { get; }
 
-    /// <summary>The playlist's title, the file name ("Artist - Title" by convention), or the URL's host and name.</summary>
+    /// <summary>The playlist's title, the file name ("Artist - Title" by convention), the URL's host and name, or a web page's address.</summary>
     public string Title { get; }
 
     public bool IsStream { get; }
@@ -32,6 +32,12 @@ public sealed class Track
     private static string TitleFromUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return url;
+        // A page's path says little ("watch"), so show its address until yt-dlp gives the real title.
+        if (YtDlp.Handles(url))
+        {
+            var host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host;
+            return host + uri.AbsolutePath.TrimEnd('/') + uri.Query;
+        }
         var name = System.IO.Path.GetFileNameWithoutExtension(Uri.UnescapeDataString(uri.AbsolutePath.TrimEnd('/')));
         return string.IsNullOrEmpty(name) || name is "stream" or "listen" or "live" ? uri.Host + uri.AbsolutePath.TrimEnd('/') : name;
     }

@@ -26,6 +26,14 @@ public sealed class PlaylistTests : IDisposable
         Assert.Equal(["1", "2", "c"], list.Tracks.Select(t => t.Title));
     }
 
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=jfKfPfyJRdk", "youtube.com/watch?v=jfKfPfyJRdk")]
+    [InlineData("https://youtu.be/jfKfPfyJRdk", "youtu.be/jfKfPfyJRdk")]
+    [InlineData("https://artist.bandcamp.com/track/song/", "artist.bandcamp.com/track/song")]
+    [InlineData("https://radio.example.com/jazz.mp3", "jazz")]
+    [InlineData("http://radio.example.com:8000/stream", "radio.example.com/stream")]
+    public void Untitled_addresses_get_readable_titles(string url, string title) => Assert.Equal(title, new Track(url).Title);
+
     [Fact]
     public void Next_stops_at_the_end_unless_repeating()
     {
