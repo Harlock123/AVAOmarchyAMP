@@ -29,6 +29,10 @@ if [[ "${1:-}" != "--no-shots" ]]; then
   done
   magick montage "${tiles[@]}" -tile 2x -geometry +4+4 -background '#16161e' "$images/visualizers.png"
   rm -f "${tiles[@]}" "$images"/vis-*.png
+  # Downloads for the portfolio card: the playlist downloading beside the Downloads library, each
+  # from the track title down (560 x 632), side by side: 16:9.
+  magick "$images/downloads-playlist.png" "$images/downloads.png" -crop 560x632+0+102 +repage \
+    -bordercolor '#16161e' -border 4 +append "$images/downloads-card.png"
 fi
 
 [[ -d "$here/node_modules/docx" ]] || (cd "$here" && npm install --silent)

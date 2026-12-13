@@ -387,6 +387,7 @@ Steps([
   "Select them in the playlist (Ctrl-click or Shift-click selects several) and press **Download** under the playlist, or right-click and choose **Download**. **Download all** saves the whole playlist.",
   "Each row shows how it's going: **↓** waiting, **↓42%** downloading, **✓** saved, **✗** failed (point at it to see why). The status line says when each one is done.",
 ]);
+Img("downloads-playlist.png", "Downloading: two tracks saved (✓), one on its way (↓63%) and one waiting (↓).", 3.9);
 P("Two tracks download at a time; the rest wait their turn. A track that's already saved isn't downloaded again.");
 H2("What is saved");
 Bullets([

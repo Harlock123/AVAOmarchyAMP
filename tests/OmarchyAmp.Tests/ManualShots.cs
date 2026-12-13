@@ -160,6 +160,15 @@ public sealed class ManualShots
             Run(w, 0.3);
             Shot(w, dir, "downloads");
             lib.HomeCommand.Execute(null);
+
+            // The playlist while downloading: two saved, one on its way, one waiting.
+            vm.SelectedTab = 0;
+            string[] marks = ["\u2713", "\u2713", "\u219363%", "\u2193"];
+            for (var i = 0; i < marks.Length; i++) vm.Tracks[i].DownloadMark = marks[i];
+            Run(w, 0.3);
+            Shot(w, dir, "downloads-playlist");
+            foreach (var t in vm.Tracks) t.DownloadMark = "";
+            vm.SelectedTab = 2;
             lib.Server = navidromeEntry;
             Until(() => lib.Items.Count == 3 && !lib.IsLoading);
 
