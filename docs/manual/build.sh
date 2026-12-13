@@ -18,12 +18,13 @@ if [[ "${1:-}" != "--no-shots" ]]; then
   magick "$images/speed-mono.png" -crop 560x290+0+0 +repage "$images/player-panel.png"
   magick "$images/equalizer.png" -crop 560x206+0+292 +repage "$images/equalizer-panel.png"
   # theme-picker.png is the dialog itself.
-  # The visualizer gallery: each one's strip, labelled, two to a row.
+  # The visualizer gallery: each one's strip, its name in the corner, two to a row. Five rows of
+  # two come out 16:9 (824 x 460), the portfolio card's frame, so the card shows all of it.
   font="$(fc-match -f '%{file}' sans)"
   tiles=()
   for m in mirror columns flame matrix retro pulse heartbeat fireworks nightrider; do
-    magick "$images/vis-$m.png" -crop 404x84+140+9 +repage -background '#1a1b26' -gravity north -splice 0x18 \
-      -fill '#a9b1d6' -font "$font" -pointsize 12 -annotate +0+2 "${m^}" "$images/tile-$m.png"
+    magick "$images/vis-$m.png" -crop 404x84+140+9 +repage -gravity northwest \
+      -fill '#a9b1d6' -undercolor '#1a1b26d0' -font "$font" -pointsize 11 -annotate +7+5 " ${m^} " "$images/tile-$m.png"
     tiles+=("$images/tile-$m.png")
   done
   magick montage "${tiles[@]}" -tile 2x -geometry +4+4 -background '#16161e' "$images/visualizers.png"
