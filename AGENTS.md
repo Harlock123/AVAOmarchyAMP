@@ -28,7 +28,10 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `SubsonicLibrary` for Navidrome, `JellyfinLibrary` and `PlexLibrary`, all browsing
   Artists/Albums/Playlists into `LibraryFolder`s and `StationTrack`s), `YtDlp` (runs yt-dlp: flat
   searches and page listings into the same `LibraryListing`, and `ResolveAsync` for a page's audio
-  address and headers), `Programs` (finds ffmpeg, ffprobe and yt-dlp), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
+  address and headers), `Programs` (finds ffmpeg, ffprobe and yt-dlp), the control CLI's `Remote` (`RemoteRequest` and
+  `RemoteResponse` as one line of JSON each, `RemoteControl` client and socket path, `RemoteServer`,
+  `RemoteArgs` for on/off, volumes, times and speeds, `RemoteStatus` text) and `RemoteCli` (argv to
+  a request, printing, exit codes), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
   `colors.toml`), `TimeText`.
 - `src/OmarchyAmp.Audio`: `IPlayer` and `OpenAlPlayer` (OpenAL Soft streaming), `NullPlayer` (no
   device), and the decoders behind `IAudioDecoder`: WAV, MP3 (NLayer), Vorbis (NVorbis), and
@@ -45,7 +48,9 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - `src/OmarchyAmp.Avalonia`: the app (assembly `AVAOmarchyAMP`). `MainViewModel`
   (CommunityToolkit.Mvvm), `MainWindow` (keys, drag and drop, pickers, the 60 fps frame timer),
   `SpectrumView` (custom-drawn visualizer),
-  `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `WebViewModel` (the Web tab, reusing `LibraryItem` rows), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
+  `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `WebViewModel` (the Web tab, reusing `LibraryItem` rows), `Services/RemoteCommands` (carries out the CLI's commands on the view model, on the UI
+  thread), `Program` (a command line that is a command goes to `RemoteCli`; files while a player
+  runs are handed to it), `ThemeDialog` (the Theme button's picker: cards per theme, live preview, Cancel restores),
   `ThemeService` (the chosen theme to `Amp*` brushes: System = Omarchy's colors.toml, or
   `BuiltInThemes` Dark/Light from the OS setting; else a `BuiltInThemes` palette, shared with AVAERD).
 - `tests/OmarchyAmp.Tests`: xunit v3. `ManualShots` draws the window headless (Skia) for the
@@ -97,6 +102,12 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   yt-dlp's `http_headers` on to ffmpeg, and keep `-request_size` (1 MB, when ffmpeg has it):
   YouTube slows a single open-ended request to playing speed. A YouTube uploader is a channel, so
   it goes in `StationTrack.Album` (the details line), not `Artist`.
+- **The control CLI is the same executable.** `RemoteCli.IsCommand` decides from the first word,
+  so a new command must be added to `RemoteCli.Commands`, `RemoteCommands` and the help text. The
+  player checks arguments (one place for the rules); the client only makes paths absolute, since
+  the player's working folder differs. Every answer carries the state. Keep the JSON readable
+  (`RemoteJson.Options`): people use the socket by hand. On Windows, `Program` attaches to the
+  parent console because the app is a GUI program.
 - **Short windows scroll.** Hyprland tiles windows small. `MainWindow.FitLayout` keeps the layout
   grid at least tall enough for the player, the EQ, the playlist (160 px) or radio, library and web tabs (300 px) and
   the bottom bar, and lets

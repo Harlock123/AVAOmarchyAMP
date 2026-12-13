@@ -56,6 +56,9 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
   decoded in managed code on every platform. AAC, Ogg, Opus and HLS go through `ffmpeg`.
 - **Playlist**: add files, whole folders, M3U/PLS playlists or stream URLs (button, Ctrl+O, drag and
   drop, or the command line), shuffle, and repeat (off, all, one).
+- **A control CLI**, as cliamp has: `AVAOmarchyAMP next`, `status`, `volume +5`, `seek 1:30`,
+  `open song.flac` and more control the running player from a terminal, a script or a key
+  binding. Files given while it runs go to that player instead of opening a second window.
 - **Themes**: the **Theme** button (bottom right) opens a picker showing every theme as a card in
   its own colours; click one to try it on the whole app, then OK to keep it or Cancel to go back.
   **T** steps to the next theme without the picker. **System**, the
@@ -93,6 +96,33 @@ Click the clock to switch between elapsed and remaining time.
 
 Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers and the Web tab's site are remembered in
 `~/.config/AVAOmarchyAMP/settings.json` (`%APPDATA%\AVAOmarchyAMP` on Windows).
+
+## Control it from a terminal
+
+The same program controls a running player:
+
+```bash
+AVAOmarchyAMP status                 # ▶ Playing  1:32 / 3:41  Harbour Lights - Night Drive …
+AVAOmarchyAMP toggle                 # play or pause; also play [N], pause, stop, next, prev
+AVAOmarchyAMP volume 70              # or +5 / -5
+AVAOmarchyAMP seek 1:30              # or +10 / -10 seconds
+AVAOmarchyAMP speed 1.25             # shuffle, repeat and mono take on/off/toggle (repeat: off/all/one/cycle)
+AVAOmarchyAMP eq Rock                # eq list, eq off; theme Nord, theme list; vis scope
+AVAOmarchyAMP open ~/Music/Album     # add and play now; queue adds; clear empties; playlist lists
+AVAOmarchyAMP status --json          # any command's answer as JSON
+```
+
+`AVAOmarchyAMP help` lists everything. Exit codes: 0 done, 1 refused (with the reason on stderr),
+2 a mistake in the command, 3 no player running. It talks to the player over a Unix socket next to
+`settings.json` (`player.sock`, owner-only; Windows 10 and later have them too), one line of JSON
+each way, so other programs can too:
+
+```bash
+echo '{"version":1,"command":"volume","args":["+5"]}' | socat - UNIX-CONNECT:$HOME/.config/AVAOmarchyAMP/player.sock
+```
+
+On Hyprland, for example: `bind = , XF86AudioPlay, exec, AVAOmarchyAMP toggle`. On Windows the
+answer prints after the prompt returns, since the app isn't a console program.
 
 | The equalizer, on the Rock preset | cliamp's stations | A station's songs |
 |---|---|---|
@@ -133,7 +163,7 @@ every one of them.)
 
 ## Roadmap
 
-Following cliamp: a control CLI, and Lua plugins.
+Following cliamp: Lua plugins.
 
 ## Licence
 

@@ -26,7 +26,9 @@ public sealed class App : Application
             vm.AddPaths(desktop.Args ?? [], autoPlay: true);
             _ = vm.LoadStationsAsync();
             desktop.MainWindow = new MainWindow { DataContext = vm, ThemeSource = theme };
-            desktop.Exit += (_, _) => { theme.Dispose(); vm.Dispose(); };
+            // The control CLI (AVAOmarchyAMP next, status...) talks to this socket.
+            var remote = RemoteServer.Start(new RemoteCommands(vm).HandleAsync);
+            desktop.Exit += (_, _) => { remote?.Dispose(); theme.Dispose(); vm.Dispose(); };
         }
         base.OnFrameworkInitializationCompleted();
     }

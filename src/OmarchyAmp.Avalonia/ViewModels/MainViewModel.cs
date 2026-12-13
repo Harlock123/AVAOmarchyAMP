@@ -208,6 +208,46 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     public bool RepeatOn => _playlist.Repeat != RepeatMode.Off;
 
+    public RepeatMode Repeat
+    {
+        get => _playlist.Repeat;
+        set
+        {
+            _playlist.Repeat = value;
+            OnPropertyChanged(nameof(RepeatText));
+            OnPropertyChanged(nameof(RepeatOn));
+        }
+    }
+
+    // ---- What the control CLI reads ----------------------------------------------------------
+
+    /// <summary>"playing", "paused", "connecting" or "stopped".</summary>
+    public string PlaybackText => _connecting ? "connecting" : _player.State switch
+    {
+        PlaybackState.Playing => "playing",
+        PlaybackState.Paused => "paused",
+        _ => "stopped",
+    };
+
+    /// <summary>What's playing (or connecting), without the list's prefix; null when stopped.</summary>
+    public string? NowPlaying => _player.State != PlaybackState.Stopped || _connecting ? _nowPlayingName : null;
+    public string? StreamTitle => _player.StreamTitle is { Length: > 0 } t ? t : null;
+    public TimeSpan Position => _player.Position;
+    public TimeSpan? Duration => _player.Duration;
+    public bool IsLive => _player.IsLive;
+    public bool CanSeek => _player.State != PlaybackState.Stopped && !_player.IsLive;
+
+    /// <summary>The playlist's track number (1-based) playing, if it's from the playlist.</summary>
+    public int? CurrentTrackNumber => _station is null && _stationTracks is null && _playlist.CurrentIndex >= 0 ? _playlist.CurrentIndex + 1 : null;
+
+    /// <summary>Where it's playing from: the station, the list (album, playlist, search), or null for the playlist.</summary>
+    public string? SourceName => _station?.Name ?? _stationTracks?.Source;
+
+    public void SeekTo(TimeSpan position)
+    {
+        if (CanSeek) _player.Seek(position < TimeSpan.Zero ? TimeSpan.Zero : position);
+    }
+
     partial void OnVolumeChanged(double value)
     {
         if (_player is null) return; // still constructing
@@ -223,14 +263,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     // ---- Playlist -------------------------------------------------------------------------
 
-    /// <summary>Adds files and folders; starts playing the first new track if nothing is playing.</summary>
-    public void AddPaths(IEnumerable<string> paths, bool autoPlay = false)
+    /// <summary>
+    /// Adds files, folders, playlists and addresses; with <paramref name="autoPlay"/> starts the first
+    /// new track if nothing is playing, and with <paramref name="playNow"/> even if something is.
+    /// Returns how many tracks were added.
+    /// </summary>
+    public int AddPaths(IEnumerable<string> paths, bool autoPlay = false, bool playNow = false)
     {
         var firstNew = _playlist.Tracks.Count;
         var added = _playlist.Add(paths);
-        if (added == 0) return;
+        if (added == 0) return 0;
         Status = $"Added {added} track{(added == 1 ? "" : "s")}.";
-        if (autoPlay && _player.State == PlaybackState.Stopped) PlayIndex(firstNew);
+        if (playNow || (autoPlay && _player.State == PlaybackState.Stopped)) PlayIndex(firstNew);
+        return added;
     }
 
     public void PlayIndex(int index)

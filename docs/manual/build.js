@@ -141,6 +141,7 @@ Bullets([
   "**A station's songs**: cliamp's stations list what they play, and you can pick any song and play it, with the station's next songs following.",
   "**Your own music server**: browse a Navidrome (or other Subsonic), Jellyfin or Plex server by artist, album and playlist, and play from it as if the files were on your computer.",
   "**Music from the web**: search YouTube or SoundCloud, or paste a link to a video, a playlist, a channel or a Bandcamp album, and play it, through yt-dlp.",
+  "**A control CLI**: `AVAOmarchyAMP next`, `status`, `volume +5` and more control the running player from a terminal, a script or a key binding.",
   "**Themes**: your Omarchy theme, or your computer's light or dark setting, or one of sixteen built-in themes.",
 ]);
 H2("Where it comes from");
@@ -433,8 +434,39 @@ TableOf(["System", "Folder"], [
 H2("The command line");
 TableOf(["Command", "What it does"], [
   ["`AVAOmarchyAMP`", "Start with an empty playlist."],
-  ["`AVAOmarchyAMP FILES…`", "Add files, folders, M3U or PLS playlists or web addresses to the playlist and play the first."],
+  ["`AVAOmarchyAMP FILES…`", "Add files, folders, M3U or PLS playlists or web addresses to the playlist and play the first. If the player is already running, they go to it instead of opening a second window."],
+  ["`AVAOmarchyAMP COMMAND`", "Control the running player (below)."],
 ], [3400, 5960]);
+H2("Controlling it from a terminal");
+P("Like cliamp, the app can be controlled from a terminal, a script or a key binding while it plays. The same program does it: give it a command instead of files, and it tells the running player and prints the answer.");
+Code([
+  "$ AVAOmarchyAMP status",
+  "\u25BA Playing  1:32 / 3:41  Harbour Lights - Night Drive",
+  "  FLAC · 44.1 kHz · stereo  ·  track 3 of 8",
+  "  volume 72%  speed 1.00×  shuffle off  repeat all  mono off  eq Rock",
+  "$ AVAOmarchyAMP volume +5",
+  "Volume 77%",
+]);
+TableOf(["Command", "What it does"], [
+  ["`play [N]`, `pause`, `toggle`, `stop`", "Play (with N, the playlist's track N), pause or resume, either, or stop."],
+  ["`next`, `prev`", "The next or previous track, or station."],
+  ["`status`", "What's playing, from where, how far in, and the switches."],
+  ["`volume 70`, `volume +5`, `volume -5`", "Set the volume in percent, or change it."],
+  ["`seek 1:30`, `seek +10`, `seek -10`", "Go to a time, or move by seconds."],
+  ["`speed 1.25`, `speed reset`", "The speed, 0.25 to 2."],
+  ["`shuffle`, `mono` [on, off, toggle]", "Switch them; with nothing, toggle."],
+  ["`repeat` [off, all, one, cycle]", "Repeat; with nothing, the next setting."],
+  ["`eq Rock`, `eq off`, `eq list`", "Choose an equalizer preset, switch it off or on, or list the presets."],
+  ["`theme Nord`, `theme next`, `theme list`", "Choose a theme, or list them."],
+  ["`vis bars`, `vis scope`, `vis off`, `vis next`", "The visualizer."],
+  ["`queue PATHS…`, `open PATHS…`", "Add files, folders or addresses to the playlist; `open` also plays the first now."],
+  ["`clear`, `playlist`", "Empty the playlist, or list it with the playing track marked."],
+  ["`help`, `version`", "The list of commands, or the version."],
+], [3800, 5560]);
+P("Add `--json` to any command for the player's answer as JSON, for scripts. The program ends with 0 when it's done, 1 when the player refuses (the reason is printed), 2 for a mistake in the command, and 3 when no player is running.");
+P("A key binding on Omarchy's Hyprland, for example, in `~/.config/hypr/bindings.conf`:");
+Code(["bind = , XF86AudioPlay, exec, AVAOmarchyAMP toggle", "bind = , XF86AudioNext, exec, AVAOmarchyAMP next"]);
+Note("The player listens on `player.sock` beside `settings.json`, which only your account can open: one line of JSON in (`{\"version\":1,\"command\":\"next\",\"args\":[]}`) and one out, so other programs can use it too. On Windows (10 or later) the answer is printed after the prompt comes back, because the app isn't a console program.");
 
 H1("Building it yourself");
 P("You need the .NET 10 SDK. From a copy of the source:");
