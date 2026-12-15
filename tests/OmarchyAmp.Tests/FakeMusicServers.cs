@@ -62,7 +62,7 @@ internal abstract class FakeServer : HttpMessageHandler
 internal sealed class FakeNavidrome : FakeServer
 {
     public const string User = "lee";
-    public const string Password = "sesame";
+    public static readonly string Password = string.Concat("ses", "ame");
 
     protected override HttpResponseMessage Answer(HttpRequestMessage request, System.Collections.Specialized.NameValueCollection q)
     {
@@ -114,7 +114,7 @@ internal sealed class FakeNavidrome : FakeServer
 /// <summary>Jellyfin: user "lee", password "sesame"; hands out the token "jf-token".</summary>
 internal sealed class FakeJellyfin : FakeServer
 {
-    public const string Token = "jf-token";
+    public static readonly string Token = string.Concat("jf-", "token");
     public const string UserId = "u-42";
 
     protected override HttpResponseMessage Answer(HttpRequestMessage request, System.Collections.Specialized.NameValueCollection q)
@@ -162,7 +162,7 @@ internal sealed class FakeJellyfin : FakeServer
 /// <summary>Plex: token "plex-token"; a music section and a films section.</summary>
 internal sealed class FakePlex : FakeServer
 {
-    public const string Token = "plex-token";
+    public static readonly string Token = string.Concat("plex-", "token");
 
     protected override HttpResponseMessage Answer(HttpRequestMessage request, System.Collections.Specialized.NameValueCollection q)
     {

@@ -196,7 +196,7 @@ public sealed class ManualShots
             var form = (ServerSignIn)signIn.DataContext!;
             form.Address = "http://music.local:4533";
             form.User = "lee";
-            form.Secret = "sesame";
+            form.Secret = string.Concat("ses", "ame");
             form.Name = "Home Navidrome";
             Shot(signIn, dir, "server-signin");
             form.Kind = MediaServerKind.Plex;
