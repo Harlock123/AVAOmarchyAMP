@@ -9,6 +9,18 @@ the same idea to a native window on Windows, macOS and Linux, on both x64 and AR
 
 📖 **User guide:** [PDF](docs/manual/AVAOmarchyAMP-User-Guide.pdf) · [Word](docs/manual/AVAOmarchyAMP-User-Guide.docx): every feature, step by step, with pictures.
 
+## Get it
+
+The [latest build](https://github.com/Harlock123/AVAOmarchyAMP/releases/tag/latest) has one download
+per system, with everything inside (no .NET to install):
+
+- **Windows:** unzip and run `AVAOmarchyAMP.exe`.
+- **macOS:** untar and open `AVAOmarchyAMP.app` (drag it to Applications if you like). It isn't signed
+  with a developer certificate, so the first time, right-click it and choose *Open*.
+- **Linux:** untar and run `./AVAOmarchyAMP`. To put it in the app launcher (Omarchy's included) with
+  its icon, run `./AVAOmarchyAMP install-desktop` once; again if you move it, and `uninstall-desktop`
+  takes it out.
+
 ## What it does (so far)
 
 - **Local playback**: MP3, Ogg Vorbis and WAV are decoded in managed code. FLAC, M4A/AAC, Opus,
@@ -125,6 +137,7 @@ AVAOmarchyAMP download 3 4           # save playlist tracks for offline; downloa
 AVAOmarchyAMP status --json          # any command's answer as JSON
 ```
 
+On macOS the program is inside the app: `AVAOmarchyAMP.app/Contents/MacOS/AVAOmarchyAMP status`.
 `AVAOmarchyAMP help` lists everything. Exit codes: 0 done, 1 refused (with the reason on stderr),
 2 a mistake in the command, 3 no player running. It talks to the player over a Unix socket next to
 `settings.json` (`player.sock`, owner-only; Windows 10 and later have them too), one line of JSON
@@ -197,7 +210,9 @@ dotnet publish src/OmarchyAmp.Avalonia -c Release -r linux-arm64 --self-containe
 ```
 
 (`win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64` and `linux-arm64` all work. CI builds
-every one of them.)
+every one of them, and on macOS puts the program in `AVAOmarchyAMP.app` with its icon and
+`packaging/macos/Info.plist`, signed ad hoc.) The icon is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg`;
+`make-icons.sh` beside it makes the Windows, macOS and Linux icon files from it.
 
 ## Roadmap
 

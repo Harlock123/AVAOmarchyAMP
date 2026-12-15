@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- AVAOmarchyAMP's icon: the player's spectrum bars, with their peaks, on its dark panel.
+       The source of AppIcon.ico, AppIcon.png and AppIcon.icns: run make-icons.sh after changing it. -->
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24283b"/>
+      <stop offset="1" stop-color="#16161e"/>
+    </linearGradient>
+    <linearGradient id="bar" gradientUnits="userSpaceOnUse" x1="0" y1="212" x2="0" y2="44">
+      <stop offset="0" stop-color="#7fc641"/>
+      <stop offset="0.55" stop-color="#9ece6a"/>
+      <stop offset="0.78" stop-color="#e0af68"/>
+      <stop offset="1" stop-color="#f7768e"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="52" fill="url(#panel)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="51.5" fill="none" stroke="#7aa2f7" stroke-opacity="0.55" stroke-width="5"/>
+  <g fill="url(#bar)">
+    <rect x="40"  y="120" width="28" height="92" rx="5"/>
+    <rect x="76"  y="64"  width="28" height="148" rx="5"/>
+    <rect x="112" y="96"  width="28" height="116" rx="5"/>
+    <rect x="148" y="52"  width="28" height="160" rx="5"/>
+    <rect x="184" y="136" width="28" height="76" rx="5"/>
+  </g>
+  <g fill="#c0caf5">
+    <rect x="40"  y="102" width="28" height="9" rx="3"/>
+    <rect x="76"  y="46"  width="28" height="9" rx="3"/>
+    <rect x="112" y="80"  width="28" height="9" rx="3"/>
+    <rect x="148" y="36"  width="28" height="9" rx="3"/>
+    <rect x="184" y="114" width="28" height="9" rx="3"/>
+  </g>
+</svg>

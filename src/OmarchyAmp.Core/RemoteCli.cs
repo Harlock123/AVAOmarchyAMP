@@ -65,6 +65,10 @@ public static class RemoteCli
           plugins set ID KEY VALUE
           plugins reload|logs [ID]|folder
           help, version
+          install-desktop       Linux: add the player to the app launcher, with its
+                                icon (~/.local/share/applications); again after
+                                moving it
+          uninstall-desktop     Linux: take it out again
 
         --json prints the player's answer as JSON. Exit codes: 0 done, 1 refused,
         2 a mistake in the command, 3 the player isn't running.

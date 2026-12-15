@@ -6,6 +6,7 @@
         x:Class="OmarchyAmp.Avalonia.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="AVAOmarchyAMP"
+        Icon="/Assets/AppIcon.ico"
         Width="560" Height="740" MinWidth="420" MinHeight="360"
         Background="{DynamicResource AmpBackground}"
         Foreground="{DynamicResource AmpForeground}"

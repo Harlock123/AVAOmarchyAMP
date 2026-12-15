@@ -159,8 +159,8 @@ H2("Running it");
 P("Builds for each system are a single file with the .NET runtime inside: nothing else needs installing.");
 TableOf(["System", "Build", "To run"], [
   ["Windows (x64, ARM64)", "`win-x64`, `win-arm64`", "Run `AVAOmarchyAMP.exe`."],
-  ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Run `AVAOmarchyAMP`. The first time, macOS may ask you to allow it in System Settings › Privacy & Security."],
-  ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`."],
+  ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Open `AVAOmarchyAMP.app` (drag it to Applications if you like). It isn't signed with a developer certificate, so the first time, right-click it and choose Open, or allow it in System Settings › Privacy & Security."],
+  ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`. To have it in the app launcher with its icon, run `./AVAOmarchyAMP install-desktop` once."],
 ], [2400, 2600, 4360]);
 P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 18 shows how to make the single-file builds.");
 H2("The window");
@@ -503,7 +503,9 @@ TableOf(["Command", "What it does"], [
   ["`download folder [PATH]`", "Where downloads go, or set it."],
   ["`plugins` …", "List, turn on, set up and run plugins (chapter 17)."],
   ["`help`, `version`", "The list of commands, or the version."],
+  ["`install-desktop`, `uninstall-desktop`", "Linux: add the player to the app launcher with its icon (a desktop entry in `~/.local/share/applications`), or take it out. Run `install-desktop` again after moving the player. It works without a player running."],
 ], [3800, 5560]);
+P("On macOS the program is inside the app, so a command there is `AVAOmarchyAMP.app/Contents/MacOS/AVAOmarchyAMP status`.");
 P("Add `--json` to any command for the player's answer as JSON, for scripts. The program ends with 0 when it's done, 1 when the player refuses (the reason is printed), 2 for a mistake in the command, and 3 when no player is running.");
 P("A key binding on Omarchy's Hyprland, for example, in `~/.config/hypr/bindings.conf`:");
 Code(["bind = , XF86AudioPlay, exec, AVAOmarchyAMP toggle", "bind = , XF86AudioNext, exec, AVAOmarchyAMP next"]);

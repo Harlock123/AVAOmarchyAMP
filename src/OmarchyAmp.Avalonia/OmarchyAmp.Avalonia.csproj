@@ -8,6 +8,8 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The .exe's icon on Windows (Explorer, shortcuts, the taskbar). Assets/make-icons.sh makes it from AppIcon.svg. -->
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
@@ -15,6 +17,12 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The windows' own icon (title bar and taskbar on Windows and X11). -->
+    <AvaloniaResource Include="Assets\AppIcon.ico" />
+    <!-- The 512 px picture install-desktop puts beside the Linux desktop entry. -->
+    <EmbeddedResource Include="Assets\AppIcon.png" LogicalName="AppIcon.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OmarchyAmp.Core\OmarchyAmp.Core.csproj" />

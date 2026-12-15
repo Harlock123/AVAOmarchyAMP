@@ -4,6 +4,7 @@
         x:Class="OmarchyAmp.Avalonia.Views.PluginsDialog"
         x:DataType="vm:PluginsViewModel"
         Title="Plugins"
+        Icon="/Assets/AppIcon.ico"
         Width="660" Height="460" MinWidth="480" MinHeight="320"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource AmpBackground}"

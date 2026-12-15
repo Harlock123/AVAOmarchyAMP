@@ -175,3 +175,11 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - **Windows x64/x86 OpenAL.** `Directory.Build.targets` swaps in the MinGW OpenAL Soft builds from
   `src/OmarchyAmp.Audio/native` so the Visual C++ runtime isn't needed. See its README.
 - Package versions are central (`Directory.Packages.props`).
+- **The icon** is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg` (and `AppIcon-small.svg`, on a
+  pixel grid for 16 to 24 px). `Assets/make-icons.sh` renders them into `AppIcon.ico` (the .exe's
+  `ApplicationIcon`, and every window's `Icon`), `AppIcon.png` and `AppIcon.icns`; commit what it writes.
+  A new window needs `Icon="/Assets/AppIcon.ico"`. On macOS the build (`build.yml`, on a macOS runner so
+  `codesign` can sign the bundle ad hoc) puts the program in `AVAOmarchyAMP.app` with `AppIcon.icns` and
+  `packaging/macos/Info.plist`. On Linux, `install-desktop` (`DesktopEntry`, run by `Program` itself, not
+  sent to a player) writes `~/.local/share/applications/avaomarchyamp.desktop` and the PNG; its
+  `StartupWMClass` is the window's X11 class, the assembly name `AVAOmarchyAMP`.

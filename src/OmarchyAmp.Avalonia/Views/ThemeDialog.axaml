@@ -4,6 +4,7 @@
         x:Class="OmarchyAmp.Avalonia.Views.ThemeDialog"
         x:DataType="v:ThemeDialog"
         Title="Theme"
+        Icon="/Assets/AppIcon.ico"
         Width="560" Height="520" MinWidth="380" MinHeight="300"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" CanMaximize="False"
         Background="{DynamicResource AmpBackground}"

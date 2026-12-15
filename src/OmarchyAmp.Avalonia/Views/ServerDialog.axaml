@@ -4,6 +4,7 @@
         x:Class="OmarchyAmp.Avalonia.Views.ServerDialog"
         x:DataType="v:ServerSignIn"
         Title="Add a music server"
+        Icon="/Assets/AppIcon.ico"
         Width="460" SizeToContent="Height" MinWidth="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" CanMaximize="False"
         Background="{DynamicResource AmpBackground}"

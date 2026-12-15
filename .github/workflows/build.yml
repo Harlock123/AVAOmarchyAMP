@@ -38,7 +38,9 @@ jobs:
 
   publish:
     needs: [test]
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
+    # macOS builds are made on macOS: the app bundle has to be signed (ad hoc) with codesign, and Apple
+    # silicon won't run unsigned code. Everything else is made on Linux.
+    runs-on: ${{ matrix.os || 'ubuntu-24.04' }}  # pinned: ubuntu-latest moves to 26 on 2026-10-19
     strategy:
       fail-fast: false
       matrix:
@@ -53,6 +55,11 @@ jobs:
           - linux-musl-arm64
           - osx-x64
           - osx-arm64
+        include:
+          - rid: osx-x64
+            os: macos-15
+          - rid: osx-arm64
+            os: macos-15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -69,16 +76,32 @@ jobs:
           -p:DebugType=none
           -o publish/${{ matrix.rid }}
       - name: Package
-        # Windows gets a zip; everything else a tar.gz, which keeps the executable bit.
+        # Windows gets a zip; everything else a tar.gz, which keeps the executable bit. On macOS the program
+        # goes in an app bundle, AVAOmarchyAMP.app, with its icon, so Finder and the Dock show it.
+        shell: bash
         run: |
           mkdir -p artifacts
           cp LICENSE THIRD-PARTY-NOTICES.md README.md publish/${{ matrix.rid }}/
           # The licences the notices point to, and the example plugins (with their README).
           cp -r docs/licenses plugins publish/${{ matrix.rid }}/
           name="AVAOmarchyAMP-${{ matrix.rid }}"
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/OmarchyAmp.Avalonia/OmarchyAmp.Avalonia.csproj)"
+          repo="$PWD"
           cd publish/${{ matrix.rid }}
           if [[ "${{ matrix.rid }}" == win-* ]]; then
             zip -9 -r "../../artifacts/$name.zip" .
+          elif [[ "${{ matrix.rid }}" == osx-* ]]; then
+            app=AVAOmarchyAMP.app
+            mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+            mv AVAOmarchyAMP "$app/Contents/MacOS/AVAOmarchyAMP"
+            chmod +x "$app/Contents/MacOS/AVAOmarchyAMP"
+            cp "$repo/src/OmarchyAmp.Avalonia/Assets/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+            sed "s/__VERSION__/$version/g" "$repo/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
+            plutil -lint "$app/Contents/Info.plist"
+            # Ad hoc: no developer certificate, but a whole, valid signature, which Apple silicon requires.
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            tar -czf "../../artifacts/$name.tar.gz" .
           else
             chmod +x AVAOmarchyAMP
             tar -czf "../../artifacts/$name.tar.gz" .
@@ -116,7 +139,7 @@ jobs:
         run: |
           # Retry GitHub API calls a few times: a transient error must not leave a half-done release.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
-          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar and run AVAOmarchyAMP (AVAOmarchyAMP.exe on Windows). The user guide is AVAOmarchyAMP-User-Guide.pdf."
+          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAOmarchyAMP.exe; on macOS open AVAOmarchyAMP.app (the first time, right-click it and choose Open); on Linux run ./AVAOmarchyAMP, and ./AVAOmarchyAMP install-desktop to add it to the app launcher. The user guide is AVAOmarchyAMP-User-Guide.pdf."
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "AVAOmarchyAMP $GITHUB_REF_NAME" --generate-notes
           elif gh release view latest >/dev/null 2>&1; then
