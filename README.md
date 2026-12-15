@@ -211,7 +211,7 @@ dotnet publish src/OmarchyAmp.Avalonia -c Release -r linux-arm64 --self-containe
 
 (`win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64` and `linux-arm64` all work. CI builds
 every one of them, and on macOS puts the program in `AVAOmarchyAMP.app` with its icon and
-`packaging/macos/Info.plist`, signed ad hoc.) The icon is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg`;
+`packaging/macos/Info.plist`; the SDK has already signed the program ad hoc.) The icon is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg`;
 `make-icons.sh` beside it makes the Windows, macOS and Linux icon files from it.
 
 ## Roadmap
