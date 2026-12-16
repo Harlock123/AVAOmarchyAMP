@@ -206,8 +206,11 @@ Publish a self-contained single file for any platform:
 
 ```bash
 dotnet publish src/OmarchyAmp.Avalonia -c Release -r linux-arm64 --self-contained \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false
 ```
+
+The native libraries (OpenAL Soft, Skia, HarfBuzz) sit beside the program, where Silk.NET looks for OpenAL;
+packed inside the program it would start silent.
 
 (`win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64` and `linux-arm64` all work. CI builds
 every one of them, and on macOS puts the program in `AVAOmarchyAMP.app` with its icon and
