@@ -10,6 +10,8 @@ public sealed record AppSettings
     public bool Mono { get; init; }
     /// <summary>Playback speed, 0.25 to 2 (pitch kept).</summary>
     public double Speed { get; init; } = 1;
+    /// <summary>The output the sound goes to, by its full name; null for the system's default. Not used on macOS.</summary>
+    public string? OutputDevice { get; init; }
     public string Visualizer { get; init; } = "Bars";
     /// <summary>"System" (the Omarchy theme, or light/dark as the computer is set) or a built-in theme's name.</summary>
     public string Theme { get; init; } = BuiltInThemes.System;

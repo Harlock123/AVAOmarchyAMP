@@ -22,7 +22,7 @@ public sealed class App : Application
             var settings = AppSettings.Load();
             var theme = new ThemeService(this);
             theme.Start(settings.Theme);
-            var player = OpenAlPlayer.CreateOrSilent();
+            var player = OpenAlPlayer.CreateOrSilent(settings.OutputDevice);
             var vm = new MainViewModel(player, settings);
             vm.ThemeChosen += theme.Use;
             vm.AddPaths(desktop.Args ?? [], autoPlay: true);

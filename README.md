@@ -40,6 +40,12 @@ per system, with everything inside (no .NET to install):
   single speaker. The **−** / **+** buttons step through common speeds, the mouse wheel over the
   readout fine-tunes by 0.05, and clicking the readout goes back to 1×. Live radio always plays at
   1×, since a stream can't be played faster than it arrives.
+- **Output device** (Linux and Windows): the **Output** button (bottom right, beside **Plugins**)
+  lists the speakers, headphones, HDMI and USB outputs plugged in now, and moves the sound to the
+  one you pick without stopping it. **Default** follows the computer's own choice as it changes.
+  If the output you picked isn't plugged in when the player starts, it plays through the default
+  and goes back to yours next time it's there. On macOS the button is hidden: choose the output in
+  System Settings → Sound.
 - **Internet radio**: the Radio tab lists cliamp's stations (Lofi, Synthwave, Omarchy, Chiptunes,
   Amiga, the NCS channels and more, refreshed live from radio.cliamp.stream), the Omarchy anthem
   that Omarchy's cliamp config plays on first launch, and your own stations. Type to filter, or
@@ -118,7 +124,7 @@ per system, with everything inside (no .NET to install):
 
 Click the clock to switch between elapsed and remaining time.
 
-Volume, mono, speed, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers, the downloads folder, the Web tab's site and which plugins are on are remembered in
+Volume, mono, speed, the output device, the visualizer mode, the equalizer, the open tab, the theme, your stations, your music servers, the downloads folder, the Web tab's site and which plugins are on are remembered in
 `~/.config/AVAOmarchyAMP/settings.json` (`%APPDATA%\AVAOmarchyAMP` on Windows).
 
 ## Control it from a terminal

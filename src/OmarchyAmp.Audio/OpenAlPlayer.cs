@@ -48,12 +48,24 @@ public sealed unsafe class OpenAlPlayer : IPlayer
     private bool _endOfFile;
     private float _volume = 0.8f;
 
-    private OpenAlPlayer(AL al, ALContext alc, Device* device, Context* context)
+    // Picking the output. Silk.NET wraps neither the device list (ALC_ENUMERATE_ALL_EXT) nor
+    // alcReopenDeviceSOFT (ALC_SOFT_reopen_device, OpenAL Soft 1.23+, which moves a playing
+    // device to another output and keeps its sources and buffers), so they are called directly.
+    private const int AlcAllDevicesSpecifier = 0x1013;
+    private readonly delegate* unmanaged[Cdecl]<Device*, int, byte*> _getString;
+    private readonly delegate* unmanaged[Cdecl]<Device*, byte*, int*, byte> _reopen;
+    private string? _outputDevice;
+
+    private OpenAlPlayer(AL al, ALContext alc, Device* device, Context* context, string? outputDevice)
     {
         _al = al;
         _alc = alc;
         _device = device;
         _context = context;
+        _outputDevice = outputDevice;
+        _getString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)alc.GetProcAddress(device, "alcGetString");
+        if (alc.IsExtensionPresent(device, "ALC_SOFT_reopen_device"))
+            _reopen = (delegate* unmanaged[Cdecl]<Device*, byte*, int*, byte>)alc.GetProcAddress(device, "alcReopenDeviceSOFT");
         _source = _al.GenSource();
         for (var i = 0; i < BufferCount; i++) _freeBuffers.Enqueue(_buffers[i] = _al.GenBuffer());
         ApplyVolume();
@@ -61,14 +73,34 @@ public sealed unsafe class OpenAlPlayer : IPlayer
         _pump.Start();
     }
 
-    /// <summary>Opens the default output device, or returns a <see cref="NullPlayer"/> saying why it couldn't.</summary>
-    public static IPlayer CreateOrSilent()
+    /// <summary>
+    /// True where the user may pick the output. Not on macOS: there the sound always goes where
+    /// System Settings → Sound sends it.
+    /// </summary>
+    public static bool OutputChoosable => !OperatingSystem.IsMacOS();
+
+    /// <summary>
+    /// Opens <paramref name="outputDevice"/> (the system's default when it is null, missing, or on
+    /// macOS), or returns a <see cref="NullPlayer"/> saying why it couldn't.
+    /// </summary>
+    public static IPlayer CreateOrSilent(string? outputDevice = null)
     {
         try
         {
             var alc = ALContext.GetApi(soft: true);
             var al = AL.GetApi(soft: true);
-            var device = alc.OpenDevice(null);
+            if (!OutputChoosable) outputDevice = null;
+            Device* device = null;
+            if (outputDevice is not null)
+            {
+                device = alc.OpenDevice(outputDevice);
+                if (device == null) Trace.WriteLine($"Output \"{outputDevice}\" is not there; using the default.");
+            }
+            if (device == null)
+            {
+                outputDevice = null;
+                device = alc.OpenDevice(null);
+            }
             if (device == null) return new NullPlayer("No audio output device could be opened.");
             var context = alc.CreateContext(device, null);
             if (context == null || !alc.MakeContextCurrent(context))
@@ -76,7 +108,7 @@ public sealed unsafe class OpenAlPlayer : IPlayer
                 alc.CloseDevice(device);
                 return new NullPlayer("The audio device would not start (no OpenAL context).");
             }
-            return new OpenAlPlayer(al, alc, device, context);
+            return new OpenAlPlayer(al, alc, device, context, outputDevice);
         }
         catch (Exception ex)
         {
@@ -86,6 +118,59 @@ public sealed unsafe class OpenAlPlayer : IPlayer
     }
 
     public bool IsAvailable => true;
+
+    public bool CanChooseOutput => OutputChoosable && _getString != null;
+
+    public string? OutputDevice => _outputDevice;
+
+    public IReadOnlyList<string> OutputDevices
+    {
+        get
+        {
+            if (!CanChooseOutput) return [];
+            lock (_lock)
+                return ParseList(_getString(null, AlcAllDevicesSpecifier));
+        }
+    }
+
+    public bool SetOutputDevice(string? name)
+    {
+        if (!CanChooseOutput || _reopen == null || _disposed) return false;
+        if (name == _outputDevice) return true;
+        lock (_lock)
+        {
+            var ok = name is null
+                ? _reopen(_device, null, null)
+                : ReopenNamed(name);
+            if (ok == 0)
+            {
+                Trace.WriteLine($"Could not move the sound to \"{name ?? "the default output"}\".");
+                return false;
+            }
+            _outputDevice = name;
+            return true;
+        }
+    }
+
+    private byte ReopenNamed(string name)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
+        fixed (byte* p = bytes) return _reopen(_device, p, null);
+    }
+
+    /// <summary>Reads an ALC list: UTF-8 names, each ending in a nul, and an empty one at the end.</summary>
+    internal static List<string> ParseList(byte* list)
+    {
+        var names = new List<string>();
+        if (list == null) return names;
+        while (*list != 0)
+        {
+            var name = System.Runtime.InteropServices.Marshal.PtrToStringUTF8((IntPtr)list)!;
+            names.Add(name);
+            list += System.Text.Encoding.UTF8.GetByteCount(name) + 1;
+        }
+        return names;
+    }
     public string? Problem => null;
     public PlaybackState State { get; private set; }
     public string? CurrentPath { get; private set; }

@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CommunityToolkit.Mvvm.Input;
 using OmarchyAmp.Avalonia.Services;
 using OmarchyAmp.Avalonia.ViewModels;
 using OmarchyAmp.Core;
@@ -86,6 +87,25 @@ public sealed partial class MainWindow : Window
         if (Vm is not { } vm || ThemeSource is not { } theme) return;
         var chosen = await new ThemeDialog(theme, vm.ThemeChoice).ShowDialog<string?>(this);
         if (chosen is not null) vm.ThemeChoice = chosen;
+    }
+
+    /// <summary>The Output button: a menu of the outputs plugged in now, the one in use ticked.</summary>
+    private void OnChooseOutput(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || sender is not Control button) return;
+        var menu = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedRight };
+        MenuItem Item(string header, string? device) => new()
+        {
+            Header = header,
+            ToggleType = MenuItemToggleType.Radio,
+            IsChecked = vm.OutputDevice == device,
+            Command = new RelayCommand(() => vm.ChooseOutput(device)),
+        };
+        menu.Items.Add(Item("Default (the computer's choice)", null));
+        var devices = vm.OutputDevices;
+        if (devices.Count > 0) menu.Items.Add(new Separator());
+        foreach (var d in devices) menu.Items.Add(Item(MainViewModel.ShortOutputName(d), d));
+        menu.ShowAt(button);
     }
 
     /// <summary>The Plugins button: the plugins, on or off, and their settings.</summary>

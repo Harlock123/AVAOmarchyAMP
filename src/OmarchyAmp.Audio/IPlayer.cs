@@ -62,4 +62,19 @@ public interface IPlayer : IDisposable
 
     /// <summary>The track played to its end.</summary>
     event Action? TrackEnded;
+
+    /// <summary>
+    /// True when the user can pick which output the sound goes to. False on macOS, where the app
+    /// always plays through the output chosen in System Settings, and when there is no sound at all.
+    /// </summary>
+    bool CanChooseOutput => false;
+
+    /// <summary>The outputs that can be picked now (speakers, headphones, HDMI...), by their full names.</summary>
+    IReadOnlyList<string> OutputDevices => [];
+
+    /// <summary>The output picked, or null for the system's default (which the sound follows when it changes).</summary>
+    string? OutputDevice => null;
+
+    /// <summary>Moves the sound to another output (null: the system's default) without stopping it; false if it couldn't.</summary>
+    bool SetOutputDevice(string? name) => false;
 }

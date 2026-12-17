@@ -136,6 +136,9 @@
                 ToolTip.Tip="Save the selected tracks (from a server, a station's songs or the Web tab) so they play without the internet; Ctrl or Shift selects several. Right-click for more." />
       </StackPanel>
       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+        <Button x:Name="OutputButton" Classes="small" Content="{Binding OutputText}" Click="OnChooseOutput"
+                IsVisible="{Binding CanChooseOutput}" MaxWidth="220"
+                ToolTip.Tip="Where the sound goes: speakers, headphones, HDMI... Default follows the computer's own choice." />
         <Button x:Name="PluginsButton" Classes="small" Content="Plugins" Click="OnPlugins"
                 ToolTip.Tip="Lua plugins: turn them on or off, and their settings" />
         <Button x:Name="ThemeButton" Classes="small" Content="{Binding ThemeChoice, StringFormat=Theme: {0}}"

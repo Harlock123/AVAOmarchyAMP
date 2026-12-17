@@ -57,6 +57,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         ThemeChoice = BuiltInThemes.Normalise(settings.Theme);
         Speed = double.IsFinite(settings.Speed) ? Math.Clamp(settings.Speed, TimeStretcher.MinSpeed, TimeStretcher.MaxSpeed) : 1;
         Equalizer = new EqualizerViewModel(player.Equalizer, settings.Equalizer);
+        _savedOutput = settings.OutputDevice;
         _player.Volume = (float)Volume;
         _player.Mono = Mono;
         _player.Speed = Speed;
@@ -126,6 +127,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     partial void OnEqualizerVisibleChanged(bool value) => ScheduleSave();
     partial void OnSelectedTabChanged(int value) => ScheduleSave();
 
+    // ---- Output device ----------------------------------------------------------------------
+
+    /// <summary>
+    /// The output picked last. Kept even when that output isn't plugged in this time (the sound
+    /// then goes to the default), so it's used again once it is.
+    /// </summary>
+    private string? _savedOutput;
+
+    /// <summary>False on macOS, where System Settings → Sound decides, and when there's no sound.</summary>
+    public bool CanChooseOutput => _player.CanChooseOutput;
+
+    public IReadOnlyList<string> OutputDevices => _player.OutputDevices;
+
+    /// <summary>The output in use, or null for the system's default.</summary>
+    public string? OutputDevice => _player.OutputDevice;
+
+    public string OutputText => $"Output: {(OutputDevice is { } d ? ShortOutputName(d) : "Default")}";
+
+    /// <summary>A device's name without OpenAL Soft's "OpenAL Soft on " in front.</summary>
+    public static string ShortOutputName(string device) =>
+        device.StartsWith("OpenAL Soft on ", StringComparison.Ordinal) ? device["OpenAL Soft on ".Length..] : device;
+
+    /// <summary>Moves the sound to <paramref name="device"/> (null: the default) and remembers it.</summary>
+    public void ChooseOutput(string? device)
+    {
+        if (!_player.SetOutputDevice(device))
+        {
+            Status = $"Couldn't switch to {(device is null ? "the default output" : ShortOutputName(device))}.";
+            return;
+        }
+        _savedOutput = device;
+        OnPropertyChanged(nameof(OutputDevice));
+        OnPropertyChanged(nameof(OutputText));
+        Status = device is null ? "Sound goes to the default output." : $"Sound goes to {ShortOutputName(device)}.";
+        ScheduleSave();
+    }
+
     // ---- Mono and speed -----------------------------------------------------------------
 
     /// <summary>The speeds the buttons and [ ] keys step through; the mouse wheel on the readout fine-tunes by 0.05.</summary>
@@ -193,6 +231,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Tab = SelectedTab,
         Mono = Mono,
         Speed = Speed,
+        OutputDevice = _savedOutput,
         Equalizer = Equalizer.Settings,
         MyStations = Radio.MyStations,
         MediaServers = Library.SavedServers,
