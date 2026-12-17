@@ -380,6 +380,7 @@ public sealed class ManualShots
 
         public TimeSpan StartAt { get; set; }
         public bool IsAvailable => true;
+        public bool CanChooseOutput => true; // so the pictures show the Output button, on Default
         public string? Problem => null;
         public PlaybackState State { get; private set; } = PlaybackState.Stopped;
         public string? CurrentPath { get; private set; }

@@ -137,6 +137,7 @@ Bullets([
   "**A visualizer** in sync with what you hear: spectrum bars with falling peaks, an oscilloscope, and nine more, from fire and falling code to a synthwave grid, a heart monitor, fireworks and K.I.T.T.'s scanner.",
   "**An equalizer**: ten bands at Winamp's frequencies, a preamp, fifteen presets and a live response curve.",
   "**Speed and mono**: 0.25× to 2× with the pitch kept, and stereo folded to mono.",
+  "**Your choice of output** (Linux and Windows): speakers, headphones, HDMI or a USB device, switched while the music plays.",
   "**Internet radio**: cliamp's stations, the Omarchy anthem, tens of thousands of stations through Radio Browser, and your own; any stream or playlist address.",
   "**A station's songs**: cliamp's stations list what they play, and you can pick any song and play it, with the station's next songs following.",
   "**Your own music server**: browse a Navidrome (or other Subsonic), Jellyfin or Plex server by artist, album and playlist, and play from it as if the files were on your computer.",
@@ -171,7 +172,7 @@ Bullets([
   "**The player**: the clock and state on the left, the visualizer on the right; the track's name and details; the seek bar; the transport buttons, volume and the **Open** button; and a row of switches: **Shuffle**, **Repeat**, **EQ**, **Mono** and the speed.",
   "**The equalizer**, when it is shown (chapter 6).",
   "**The Playlist, Radio, Library and Web tabs**, which share the space below.",
-  "**The bottom bar**: what just happened on the left, and on the right the playlist's **+ Files**, **+ Folder** and **Clear** buttons, and the **Plugins** and **Theme** buttons.",
+  "**The bottom bar**: what just happened on the left, and on the right the playlist's **+ Files**, **+ Folder** and **Clear** buttons, and the **Output** (not on macOS), **Plugins** and **Theme** buttons.",
 ]);
 Note("Tiling desktops such as Omarchy's Hyprland can make the window short. Then the window scrolls, and the playlist or the radio keeps a usable height.");
 H2("Adding music");
@@ -249,7 +250,7 @@ Bullets([
 ]);
 P("Changes are heard within about a quarter of a second. A soft limiter keeps big boosts from crackling, and the equalizer's settings are remembered.");
 
-H1("Speed and mono");
+H1("Speed, mono and output");
 H2("Speed");
 P("Play anything from a quarter of its speed to twice its speed, with its pitch kept, so voices don't sound like chipmunks: speed up a podcast or an audiobook, or slow down a solo to learn it.");
 Bullets([
@@ -260,6 +261,14 @@ Bullets([
 P("The clock and seek bar keep the track's own time, so a four-minute song at 2× still shows 4:00 at its end. Live radio always plays at 1×: a station can't be played faster than it sends.");
 H2("Mono");
 P("**Mono** (or M) folds the left and right channels together, for one earbud, a single speaker, or old recordings panned hard to one side. The track details still name the file's own channels.");
+H2("Output device");
+P("On Linux and Windows the **Output** button (bottom right, beside Plugins) says where the sound goes. Press it for a menu of the outputs plugged in now: speakers, headphones, HDMI to a screen or TV, a USB or Bluetooth device. Pick one and the sound moves there without stopping; the one in use is ticked.");
+Bullets([
+  "**Default (the computer's choice)** plays through the output your computer is set to, and follows it when you change it there (in Omarchy's audio mixer, or Windows' sound settings).",
+  "The menu is read each time it opens, so headphones plugged in a moment ago are already listed.",
+  "Your choice is remembered. If it isn't plugged in when the player starts, the sound goes to the default for now, and back to your choice the next time it's there.",
+]);
+Note("On macOS there is no Output button: the sound goes wherever System Settings › Sound sends it, so choose the output there.");
 
 H1("Internet radio");
 P("The **Radio** tab lists stations to play. Double-click one, or select it and press Enter, to tune in.");
@@ -464,7 +473,7 @@ TableOf(["Action", "Result"], [
 
 H1("Settings and the command line");
 H2("What it remembers");
-P("The volume, mono, the speed, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations, your music servers, the downloads folder, the Web tab's site and which plugins are on (with their settings) are saved a second after you change them, and when the app closes, in `settings.json`:");
+P("The volume, mono, the speed, the output, the visualizer mode, whether the equalizer is shown and its settings, the open tab, the theme, your stations, your music servers, the downloads folder, the Web tab's site and which plugins are on (with their settings) are saved a second after you change them, and when the app closes, in `settings.json`:");
 TableOf(["System", "Folder"], [
   ["Linux and macOS", "`~/.config/AVAOmarchyAMP`"],
   ["Windows", "`%APPDATA%\\AVAOmarchyAMP`"],
@@ -592,7 +601,7 @@ P("`docs/manual/build.sh` takes the pictures (from the app itself, through its t
 
 H1("Questions and answers");
 H3("There's no sound.");
-P("Check the volume slider and your computer's output. If the app couldn't open a sound device it says so in the bottom bar; it still runs, but can't play.");
+P("Check the volume slider, and the **Output** button: if it names an output, make sure that is the one you are listening to, or choose Default. If the app couldn't open a sound device it says so in the bottom bar; it still runs, but can't play.");
 H3("A FLAC (or M4A, Opus…) file won't play.");
 P("Those formats need ffmpeg. Install it (chapter 4) and play the file again.");
 H3("A station won't play.");
