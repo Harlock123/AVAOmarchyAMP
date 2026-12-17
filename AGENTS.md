@@ -174,10 +174,10 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `ThemeService` rewrites when the theme changes. `ThemeChoiceTests` checks every built-in theme's contrast. Don't hard-code colours in XAML.
 - **Windows x64/x86 OpenAL.** `Directory.Build.targets` swaps in the MinGW OpenAL Soft builds from
   `src/OmarchyAmp.Audio/native` so the Visual C++ runtime isn't needed. See its README.
-- **Native libraries sit beside the program.** Publish with `IncludeNativeLibrariesForSelfExtract=false` (and
-  not `IncludeAllContentForSelfExtract`): Silk.NET looks for OpenAL beside the program, never in the folder a
-  single file unpacks to, so packed inside it doesn't load and the player is silent. CI checks it's there; on
-  macOS the libraries go in `AVAOmarchyAMP.app/Contents/MacOS` with the program.
+- **One self-extracting file.** Publish with both `IncludeNativeLibrariesForSelfExtract` and
+  `IncludeAllContentForSelfExtract`: the second makes `AppContext.BaseDirectory` the folder it unpacks to,
+  which is where Silk.NET looks for OpenAL; without it the player is silent on Windows. CI checks with
+  `tools/check_single_file.py`.
 - Package versions are central (`Directory.Packages.props`).
 - **The icon** is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg` (and `AppIcon-small.svg`, on a
   pixel grid for 16 to 24 px). `Assets/make-icons.sh` renders them into `AppIcon.ico` (the .exe's
