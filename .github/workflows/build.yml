@@ -38,7 +38,9 @@ jobs:
 
   publish:
     needs: [test]
-    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
+    # The macOS builds are made on a Mac (Apple silicon), so Apple's own codesign can seal the app bundle and
+    # the arm64 one can be started there; the rest on Linux.
+    runs-on: ${{ startsWith(matrix.rid, 'osx-') && 'macos-15' || 'ubuntu-24.04' }}  # pinned: ubuntu-latest moves to 26 on 2026-10-19
     strategy:
       fail-fast: false
       matrix:
@@ -85,8 +87,9 @@ jobs:
       - name: Package
         # Windows gets a zip; everything else a tar.gz, which keeps the executable bit. On macOS the program
         # goes in an app bundle, AVAOmarchyAMP.app, with its icon, so Finder and the Dock show it and it opens
-        # without a Terminal window. All made on Linux: the SDK has already signed the executable (ad hoc, which
-        # is what Apple silicon needs to run it), and the bundle needs nothing more.
+        # without a Terminal window. The SDK signs the program alone; codesign then signs the whole bundle (ad
+        # hoc: there's no developer ID), which seals Info.plist and the icon into the signature. A program
+        # signed alone inside an unsealed bundle is one more reason for macOS to call the app damaged.
         shell: bash
         run: |
           mkdir -p artifacts
@@ -109,7 +112,17 @@ jobs:
             cp "$repo/src/OmarchyAmp.Avalonia/Assets/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
             sed "s/__VERSION__/$version/g" "$repo/packaging/macos/Info.plist" > "$app/Contents/Info.plist"
             python3 -c "import plistlib, sys; plistlib.load(open(sys.argv[1], 'rb'))" "$app/Contents/Info.plist"
-            tar -czf "../../artifacts/$name.tar.gz" .
+            codesign --force --sign - "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+            codesign --display --verbose=2 "$app" 2>&1 | grep -E '^(Identifier|Format|Signature|Sealed Resources)'
+            # The arm64 one runs here (the runner is Apple silicon): it must start and print its version.
+            if [[ "${{ matrix.rid }}" == osx-arm64 ]]; then
+              out="$("$app/Contents/MacOS/AVAOmarchyAMP" --version)"
+              echo "$out"
+              [[ "$out" == "AVAOmarchyAMP $version"* ]]
+            fi
+            # COPYFILE_DISABLE: no ._ AppleDouble files for the Mac's extended attributes.
+            COPYFILE_DISABLE=1 tar -czf "../../artifacts/$name.tar.gz" .
           else
             chmod +x AVAOmarchyAMP
             tar -czf "../../artifacts/$name.tar.gz" .
@@ -147,7 +160,7 @@ jobs:
         run: |
           # Retry GitHub API calls a few times: a transient error must not leave a half-done release.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
-          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAOmarchyAMP.exe; on macOS open AVAOmarchyAMP.app (the first time, right-click it and choose Open); on Linux run ./AVAOmarchyAMP, and ./AVAOmarchyAMP install-desktop to add it to the app launcher. The user guide is AVAOmarchyAMP-User-Guide.pdf."
+          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAOmarchyAMP.exe; on macOS, if it says AVAOmarchyAMP is damaged (it isn't signed with an Apple developer ID), run xattr -dr com.apple.quarantine AVAOmarchyAMP.app in Terminal once, in the folder you unpacked it to, then open it; on Linux run ./AVAOmarchyAMP, and ./AVAOmarchyAMP install-desktop to add it to the app launcher. The user guide is AVAOmarchyAMP-User-Guide.pdf."
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "AVAOmarchyAMP $GITHUB_REF_NAME" --generate-notes
           elif gh release view latest >/dev/null 2>&1; then

@@ -182,9 +182,11 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - **The icon** is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg` (and `AppIcon-small.svg`, on a
   pixel grid for 16 to 24 px). `Assets/make-icons.sh` renders them into `AppIcon.ico` (the .exe's
   `ApplicationIcon`, and every window's `Icon`), `AppIcon.png` and `AppIcon.icns`; commit what it writes.
-  A new window needs `Icon="/Assets/AppIcon.ico"`. On macOS the build (`build.yml`, on Linux like the rest) puts the
-  program in `AVAOmarchyAMP.app` with `AppIcon.icns` and `packaging/macos/Info.plist`. There's no codesign
-  step: the .NET SDK signs the osx apphost ad hoc as it publishes, even on Linux, which is all Apple
-  silicon needs to run it (the app isn't signed with a developer ID or notarized). On Linux, `install-desktop` (`DesktopEntry`, run by `Program` itself, not
+  A new window needs `Icon="/Assets/AppIcon.ico"`. On macOS the build (`build.yml`, on a `macos-15` runner; the rest
+  on Linux) puts the program in `AVAOmarchyAMP.app` with `AppIcon.icns` and `packaging/macos/Info.plist`, then
+  `codesign --force --sign -` seals the whole bundle ad hoc and `codesign --verify --deep --strict` checks it; the
+  arm64 build must start there (`--version`). There's no developer ID or notarization, so a downloaded copy is
+  quarantined and macOS calls it "damaged": users clear it with `xattr -dr com.apple.quarantine AVAOmarchyAMP.app`
+  (README, the guide's chapter 3, the release notes). Keep those instructions until it is notarized. On Linux, `install-desktop` (`DesktopEntry`, run by `Program` itself, not
   sent to a player) writes `~/.local/share/applications/avaomarchyamp.desktop` and the PNG; its
   `StartupWMClass` is the window's X11 class, the assembly name `AVAOmarchyAMP`.

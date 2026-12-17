@@ -16,7 +16,12 @@ per system, with everything inside (no .NET to install):
 
 - **Windows:** unzip and run `AVAOmarchyAMP.exe`.
 - **macOS:** untar and open `AVAOmarchyAMP.app` (drag it to Applications if you like). It isn't signed
-  with a developer certificate, so the first time, right-click it and choose *Open*.
+  with an Apple developer ID, so macOS marks it as downloaded and then says it "is damaged and can't be
+  opened". It isn't: clear the mark once in Terminal, in the folder the app is in, then open it:
+
+  ```bash
+  xattr -dr com.apple.quarantine AVAOmarchyAMP.app
+  ```
 - **Linux:** untar and run `./AVAOmarchyAMP`. To put it in the app launcher (Omarchy's included) with
   its icon, run `./AVAOmarchyAMP install-desktop` once; again if you move it, and `uninstall-desktop`
   takes it out.
@@ -222,7 +227,7 @@ and without it the player is silent on Windows.
 
 (`win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64` and `linux-arm64` all work. CI builds
 every one of them, and on macOS puts the program in `AVAOmarchyAMP.app` with its icon and
-`packaging/macos/Info.plist`; the SDK has already signed the program ad hoc.) The icon is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg`;
+`packaging/macos/Info.plist`, and signs the bundle ad hoc. The Mac builds are made on a Mac runner for that.) The icon is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg`;
 `make-icons.sh` beside it makes the Windows, macOS and Linux icon files from it.
 
 ## Roadmap

@@ -160,9 +160,11 @@ H2("Running it");
 P("Builds for each system are a single file with the .NET runtime inside: nothing else needs installing.");
 TableOf(["System", "Build", "To run"], [
   ["Windows (x64, ARM64)", "`win-x64`, `win-arm64`", "Run `AVAOmarchyAMP.exe`."],
-  ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Open `AVAOmarchyAMP.app` (drag it to Applications if you like). It isn't signed with a developer certificate, so the first time, right-click it and choose Open, or allow it in System Settings › Privacy & Security."],
+  ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Open `AVAOmarchyAMP.app` (drag it to Applications if you like). The first time, see the note below."],
   ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`. To have it in the app launcher with its icon, run `./AVAOmarchyAMP install-desktop` once."],
 ], [2400, 2600, 4360]);
+Note("On macOS the first time: the app isn't signed with an Apple developer ID, so macOS marks it as downloaded and then says it \u201cis damaged and can't be opened\u201d. It isn't damaged. Open Terminal in the folder the app is in, clear the mark once with the command below, then open it as usual.");
+Code(["xattr -dr com.apple.quarantine AVAOmarchyAMP.app"]);
 P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 18 shows how to make the single-file builds.");
 H2("The window");
 P("The window opens with an empty playlist and a hint.");
@@ -600,6 +602,8 @@ H2("This guide");
 P("`docs/manual/build.sh` takes the pictures (from the app itself, through its tests), then builds this guide as a Word document and a PDF. It needs Node, ImageMagick and LibreOffice.");
 
 H1("Questions and answers");
+H3("macOS says AVAOmarchyAMP is damaged.");
+P("It isn't: macOS says that about any downloaded app that isn't signed with an Apple developer ID. Clear the download mark once with `xattr -dr com.apple.quarantine AVAOmarchyAMP.app` in Terminal, in the folder the app is in (chapter 3).");
 H3("There's no sound.");
 P("Check the volume slider, and the **Output** button: if it names an output, make sure that is the one you are listening to, or choose Default. If the app couldn't open a sound device it says so in the bottom bar; it still runs, but can't play.");
 H3("A FLAC (or M4A, Opus…) file won't play.");

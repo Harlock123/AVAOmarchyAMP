@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>OmarchyAmp.Avalonia</RootNamespace>
     <AssemblyName>AVAOmarchyAMP</AssemblyName>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
     <SourceRevisionId Condition="'$(SourceRevisionId)' == '' and '$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</SourceRevisionId>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
