@@ -163,7 +163,8 @@ TableOf(["System", "Build", "To run"], [
   ["macOS (Apple silicon, Intel)", "`osx-arm64`, `osx-x64`", "Open `AVAOmarchyAMP.app` (drag it to Applications if you like). The first time, see the note below."],
   ["Linux (x64, ARM64)", "`linux-x64`, `linux-arm64`", "Run `./AVAOmarchyAMP`. To have it in the app launcher with its icon, run `./AVAOmarchyAMP install-desktop` once."],
 ], [2400, 2600, 4360]);
-Note("On macOS the first time: the app isn't signed with an Apple developer ID, so macOS marks it as downloaded and then says it \u201cis damaged and can't be opened\u201d. It isn't damaged. Open Terminal in the folder the app is in, clear the mark once with the command below, then open it as usual.");
+Note("On macOS the first time: the app isn't signed with an Apple developer ID, so macOS won't open it (\u201cApple could not verify AVAOmarchyAMP is free of malware\u201d). Choose **Done**, open **System Settings › Privacy & Security**, scroll down to the note about AVAOmarchyAMP and click **Open Anyway** (and **Open Anyway** again, with your password). After that it opens like any other app.");
+Note("If macOS says instead that the app \u201cis damaged and can't be opened\u201d, it isn't damaged. Open Terminal in the folder the app is in, clear the download mark once with the command below, then open it as usual.");
 Code(["xattr -dr com.apple.quarantine AVAOmarchyAMP.app"]);
 P("To run it from a copy of the source you need the .NET 10 SDK: `dotnet run --project src/OmarchyAmp.Avalonia`. Chapter 18 shows how to make the single-file builds.");
 H2("The window");
@@ -602,8 +603,8 @@ H2("This guide");
 P("`docs/manual/build.sh` takes the pictures (from the app itself, through its tests), then builds this guide as a Word document and a PDF. It needs Node, ImageMagick and LibreOffice.");
 
 H1("Questions and answers");
-H3("macOS says AVAOmarchyAMP is damaged.");
-P("It isn't: macOS says that about any downloaded app that isn't signed with an Apple developer ID. Clear the download mark once with `xattr -dr com.apple.quarantine AVAOmarchyAMP.app` in Terminal, in the folder the app is in (chapter 3).");
+H3("macOS won't open AVAOmarchyAMP, or says it is damaged.");
+P("macOS holds back any downloaded app that isn't signed with an Apple developer ID. After the first try, click **Open Anyway** in **System Settings › Privacy & Security**. If it says the app is damaged, it isn't: clear the download mark once with `xattr -dr com.apple.quarantine AVAOmarchyAMP.app` in Terminal, in the folder the app is in (chapter 3).");
 H3("There's no sound.");
 P("Check the volume slider, and the **Output** button: if it names an output, make sure that is the one you are listening to, or choose Default. If the app couldn't open a sound device it says so in the bottom bar; it still runs, but can't play.");
 H3("A FLAC (or M4A, Opus…) file won't play.");

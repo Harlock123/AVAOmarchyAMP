@@ -179,7 +179,7 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   which is where Silk.NET looks for OpenAL; without it the player is silent on Windows. CI checks with
   `tools/check_single_file.py`.
 - **Release notes.** A tagged release's notes start with `packaging/release-install.md` (how to install on each
-  system, the macOS `xattr` step included), then GitHub's generated changelog. Keep it in step with the README's
+  system, the macOS Open Anyway step included), then GitHub's generated changelog. Keep it in step with the README's
   download section; the rolling `latest` pre-release carries a one-paragraph version in `build.yml`.
 - Package versions are central (`Directory.Packages.props`).
 - **The icon** is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg` (and `AppIcon-small.svg`, on a
@@ -189,7 +189,8 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   on Linux) puts the program in `AVAOmarchyAMP.app` with `AppIcon.icns` and `packaging/macos/Info.plist`, then
   `codesign --force --sign -` seals the whole bundle ad hoc and `codesign --verify --deep --strict` checks it; the
   arm64 build must start there (`--version`). There's no developer ID or notarization, so a downloaded copy is
-  quarantined and macOS calls it "damaged": users clear it with `xattr -dr com.apple.quarantine AVAOmarchyAMP.app`
-  (README, the guide's chapter 3, the release notes). Keep those instructions until it is notarized. On Linux, `install-desktop` (`DesktopEntry`, run by `Program` itself, not
+  quarantined: macOS won't open it the first time and users click **Open Anyway** in System Settings › Privacy &
+  Security. That button needs the sealed signature: an unsealed bundle is called "damaged" instead, and the
+  fallback is `xattr -dr com.apple.quarantine AVAOmarchyAMP.app` (README, the guide's chapter 3, the release notes). Keep those instructions until it is notarized. On Linux, `install-desktop` (`DesktopEntry`, run by `Program` itself, not
   sent to a player) writes `~/.local/share/applications/avaomarchyamp.desktop` and the PNG; its
   `StartupWMClass` is the window's X11 class, the assembly name `AVAOmarchyAMP`.

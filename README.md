@@ -16,8 +16,11 @@ per system, with everything inside (no .NET to install):
 
 - **Windows:** unzip and run `AVAOmarchyAMP.exe`.
 - **macOS:** untar and open `AVAOmarchyAMP.app` (drag it to Applications if you like). It isn't signed
-  with an Apple developer ID, so macOS marks it as downloaded and then says it "is damaged and can't be
-  opened". It isn't: clear the mark once in Terminal, in the folder the app is in, then open it:
+  with an Apple developer ID, so the first time macOS won't open it ("Apple could not verify
+  AVAOmarchyAMP is free of malware"): choose **Done**, then open **System Settings › Privacy & Security**,
+  scroll down to the note about AVAOmarchyAMP and click **Open Anyway** (and **Open Anyway** again, with your
+  password). After that it opens like any other app. If macOS says instead that it "is damaged and can't
+  be opened", it isn't: clear the download mark once in Terminal, in the folder the app is in, then open it:
 
   ```bash
   xattr -dr com.apple.quarantine AVAOmarchyAMP.app

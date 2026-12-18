@@ -163,7 +163,7 @@ jobs:
         run: |
           # Retry GitHub API calls a few times: a transient error must not leave a half-done release.
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
-          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAOmarchyAMP.exe; on macOS, if it says AVAOmarchyAMP is damaged (it isn't signed with an Apple developer ID), run xattr -dr com.apple.quarantine AVAOmarchyAMP.app in Terminal once, in the folder you unpacked it to, then open it; on Linux run ./AVAOmarchyAMP, and ./AVAOmarchyAMP install-desktop to add it to the app launcher. The user guide is AVAOmarchyAMP-User-Guide.pdf."
+          notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAOmarchyAMP.exe; on macOS, open AVAOmarchyAMP.app; the first time macOS won't open it (it isn't signed with an Apple developer ID), so click Open Anyway in System Settings, Privacy & Security (if it says the app is damaged instead, run xattr -dr com.apple.quarantine AVAOmarchyAMP.app in Terminal once, in the folder you unpacked it to); on Linux run ./AVAOmarchyAMP, and ./AVAOmarchyAMP install-desktop to add it to the app launcher. The user guide is AVAOmarchyAMP-User-Guide.pdf."
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "AVAOmarchyAMP $GITHUB_REF_NAME" \
               --notes-file source/packaging/release-install.md --generate-notes  # how to install, then the changelog
