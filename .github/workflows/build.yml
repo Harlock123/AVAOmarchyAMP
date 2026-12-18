@@ -145,11 +145,14 @@ jobs:
           merge-multiple: true
           # The builds were uploaded as their own .zip/.tar.gz files: keep them that way.
           skip-decompress: true
-      # The user guide goes out with every release, as it was committed (docs/manual/build.sh makes it).
+      # The user guide goes out with every release, as it was committed (docs/manual/build.sh makes it), and a
+      # tagged release's notes start with packaging/release-install.md.
       - uses: actions/checkout@v7
         with:
           path: source
-          sparse-checkout: docs/manual/AVAOmarchyAMP-User-Guide.pdf
+          sparse-checkout: |
+            docs/manual/AVAOmarchyAMP-User-Guide.pdf
+            packaging/release-install.md
           sparse-checkout-cone-mode: false
       - name: Add the user guide
         run: cp source/docs/manual/AVAOmarchyAMP-User-Guide.pdf artifacts/
@@ -162,7 +165,8 @@ jobs:
           retry() { for i in 1 2 3 4; do "$@" && return 0; echo "attempt $i failed: $*" >&2; sleep $((i * 15)); done; return 1; }
           notes="Built automatically from ${GITHUB_SHA::7} on main. Unzip or untar, then: on Windows run AVAOmarchyAMP.exe; on macOS, if it says AVAOmarchyAMP is damaged (it isn't signed with an Apple developer ID), run xattr -dr com.apple.quarantine AVAOmarchyAMP.app in Terminal once, in the folder you unpacked it to, then open it; on Linux run ./AVAOmarchyAMP, and ./AVAOmarchyAMP install-desktop to add it to the app launcher. The user guide is AVAOmarchyAMP-User-Guide.pdf."
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "AVAOmarchyAMP $GITHUB_REF_NAME" --generate-notes
+            retry gh release create "$GITHUB_REF_NAME" artifacts/* --title "AVAOmarchyAMP $GITHUB_REF_NAME" \
+              --notes-file source/packaging/release-install.md --generate-notes  # how to install, then the changelog
           elif gh release view latest >/dev/null 2>&1; then
             # A rolling pre-release of the newest main build, updated in place and never deleted: replace the
             # files first (the old release stays usable if this fails), then move the tag, then the notes.

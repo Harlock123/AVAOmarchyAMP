@@ -178,6 +178,9 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `IncludeAllContentForSelfExtract`: the second makes `AppContext.BaseDirectory` the folder it unpacks to,
   which is where Silk.NET looks for OpenAL; without it the player is silent on Windows. CI checks with
   `tools/check_single_file.py`.
+- **Release notes.** A tagged release's notes start with `packaging/release-install.md` (how to install on each
+  system, the macOS `xattr` step included), then GitHub's generated changelog. Keep it in step with the README's
+  download section; the rolling `latest` pre-release carries a one-paragraph version in `build.yml`.
 - Package versions are central (`Directory.Packages.props`).
 - **The icon** is drawn in `src/OmarchyAmp.Avalonia/Assets/AppIcon.svg` (and `AppIcon-small.svg`, on a
   pixel grid for 16 to 24 px). `Assets/make-icons.sh` renders them into `AppIcon.ico` (the .exe's
