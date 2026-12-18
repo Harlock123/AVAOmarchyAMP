@@ -79,7 +79,7 @@ public interface IMusicLibrary
 public static class MusicLibrary
 {
     public const string ClientName = "AVAOmarchyAMP";
-    public const string ClientVersion = "0.9.0";
+    public const string ClientVersion = "0.9.1";
 
     /// <summary>The top level every library shares.</summary>
     public static readonly IReadOnlyList<LibraryFolder> Roots =
