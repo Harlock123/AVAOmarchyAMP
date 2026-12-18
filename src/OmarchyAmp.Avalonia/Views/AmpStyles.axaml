@@ -61,11 +61,23 @@
     <Setter Property="Padding" Value="8,3" />
     <Setter Property="MinHeight" Value="0" />
   </Style>
+  <!-- The row under the pointer gets an outline, never a fill, so it can't be mistaken for (or hide) the
+       selected row's band, which is the playing track's when a track starts. The border is always there,
+       transparent, so hovering doesn't shift the text. Selected comes after pointerover: it wins on a row
+       that is both. -->
+  <Style Selector="ListBox.playlist ListBoxItem /template/ ContentPresenter">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.playlist ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AmpMuted}" />
+  </Style>
   <Style Selector="ListBox.playlist ListBoxItem:selected /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AmpSelection}" />
   </Style>
-  <Style Selector="ListBox.playlist ListBoxItem:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource AmpPanel}" />
+  <Style Selector="ListBox.playlist ListBoxItem:selected:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AmpSelection}" />
   </Style>
   <!-- The theme picker's cards: each draws itself in its theme; the chosen one is ringed in the accent. -->
   <Style Selector="ListBox.themes">
