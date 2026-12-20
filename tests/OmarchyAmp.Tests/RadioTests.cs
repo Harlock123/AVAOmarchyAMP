@@ -160,6 +160,45 @@ public sealed class RadioTests : IDisposable
     }
 
     [Fact]
+    public async Task A_station_that_sends_nothing_stalls_into_an_error()
+    {
+        using var inner = new SilentDecoder();
+        using var buffered = new BufferedDecoder(inner, endless: true, stallTimeout: TimeSpan.FromMilliseconds(150));
+        var buf = new float[1024];
+        Assert.Equal(0, buffered.Read(buf));
+        Assert.False(buffered.EndOfStream); // a moment of nothing isn't the end
+        for (var i = 0; i < 100 && !buffered.EndOfStream; i++)
+        {
+            buffered.Read(buf);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+        Assert.True(buffered.EndOfStream);
+        Assert.Contains("sent no audio", buffered.Error);
+    }
+
+    [Fact]
+    public async Task A_file_on_a_server_never_stalls()
+    {
+        using var inner = new SilentDecoder();
+        using var buffered = new BufferedDecoder(inner, endless: false, stallTimeout: TimeSpan.FromMilliseconds(50));
+        var buf = new float[1024];
+        for (var i = 0; i < 20; i++)
+        {
+            buffered.Read(buf);
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+        Assert.False(buffered.EndOfStream);
+        Assert.Null(buffered.Error);
+    }
+
+    [Theory]
+    [InlineData("[https @ 0x55d0c2a3f1c0] HTTP error 403 Forbidden", "HTTP error 403 Forbidden")]
+    [InlineData("https://radio.example/live.aac: Server returned 404 Not Found", "Server returned 404 Not Found")]
+    [InlineData("Connection timed out", "Connection timed out")]
+    [InlineData("   ", null)]
+    public void Ffmpeg_error_lines_are_tidied(string line, string? tidy) => Assert.Equal(tidy, FfmpegDecoder.Tidy(line));
+
+    [Fact]
     public void Station_lists_parse()
     {
         var cliamp = RadioDirectory.ParseCliampStations("""
@@ -222,6 +261,18 @@ public sealed class RadioTests : IDisposable
     }
 
     /// <summary>Stereo silence, handed out slowly like a network.</summary>
+    /// <summary>A connection that's open and says nothing: Read waits until it's closed.</summary>
+    private sealed class SilentDecoder : IAudioDecoder
+    {
+        private readonly ManualResetEventSlim _closed = new();
+        public int Channels => 2;
+        public int SampleRate => 44100;
+        public long? TotalFrames => null;
+        public int Read(Span<float> buffer) { _closed.Wait(); return 0; }
+        public void Seek(long frame) { }
+        public void Dispose() => _closed.Set();
+    }
+
     private sealed class SlowDecoder(int totalFrames, int delayMs) : IAudioDecoder
     {
         private int _left = totalFrames;

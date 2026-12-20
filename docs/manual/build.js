@@ -295,7 +295,7 @@ H2("While a station plays");
 Bullets([
   "The state shows LIVE, and the details show the station's name and bit rate.",
   "The song playing, when the station says, appears as the title.",
-  "A station that drops is reconnected by itself, up to three times, waiting a little longer each time.",
+  "A station that drops is reconnected by itself, up to three times, waiting a little longer each time. One that goes quiet counts as dropped: 15 seconds with no sound after it answers, or 20 seconds of silence once playing.",
   "Seeking and speed are off: a live station can't be wound or hurried.",
 ]);
 Note("MP3 stations, which are nearly all of them, are played by the app itself. AAC, Ogg, Opus and HLS stations need ffmpeg.");
@@ -611,6 +611,7 @@ H3("A FLAC (or M4A, Opus…) file won't play.");
 P("Those formats need ffmpeg. Install it (chapter 4) and play the file again.");
 H3("A station won't play.");
 P("Stations come and go. If it says it couldn't connect, try again later or find another with Search online. AAC, Ogg and HLS stations need ffmpeg.");
+P("If it says the station *sent no audio* or *went quiet*, the station answered but no sound came: it may be overloaded, between programmes, or not streaming to your country. When ffmpeg gives up on a station, its own reason is shown in brackets, such as *Server returned 403 Forbidden* (the station turned the app away).");
 H3("Why can't I seek or change the speed on the radio?");
 P("A live station plays as it is sent: there is nothing ahead to skip to, and it can't be played faster than it arrives. A station's songs (chapter 9) can be sought and sped up, because they play as files.");
 H3("Why doesn't Tracks › show on every station?");

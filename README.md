@@ -63,7 +63,8 @@ per system, with everything inside (no .NET to install):
   artist, album and play counts, filter them, and double-click one to play it. The station's next
   tracks follow, as on an album, honouring Shuffle and Repeat. You can also add one track or the
   whole list to your playlist. The station's "now
-  playing" title shows next to its name. A dropped stream reconnects by itself, up to three times.
+  playing" title shows next to its name. A dropped stream reconnects by itself, up to three times,
+  and so does one that goes quiet (no sound for 20 seconds).
 - **Your music server**: the Library tab browses a **Navidrome** (or any Subsonic server: Gonic,
   Airsonic, Ampache), **Jellyfin** (10.9+) or **Plex** server by Artists, Albums and Playlists.
   Sign in once with **+ Server** (user and password, or Plex's X-Plex-Token); only a token is

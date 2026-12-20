@@ -37,6 +37,8 @@ public sealed class BufferedDecoder : ILiveDecoder
     /// <summary>A file on a server comes in fast; it needs only a moment's head start, also after a seek.</summary>
     public const double FilePrebufferSeconds = 0.4;
     private const double CapacitySeconds = 8;
+    /// <summary>A station that sends nothing for this long (before its first sound, or after running dry) has stopped: an error, so it gets reconnected.</summary>
+    public static readonly TimeSpan DefaultStallTimeout = TimeSpan.FromSeconds(20);
 
     private readonly IAudioDecoder _inner;
     private readonly IDisposable? _owned;
@@ -49,14 +51,20 @@ public sealed class BufferedDecoder : ILiveDecoder
     private bool _buffering = true;
 
     private readonly bool _endless;
+    private readonly long _stallTicks;
+    private long _lastData = Stopwatch.GetTimestamp(); // when audio last arrived (or the stream opened)
+    private bool _stalled;
     private long? _seekTo;      // a seek waiting for the worker
     private int _seekGeneration; // bumped by every seek: a chunk decoded before it is thrown away
 
     /// <param name="owned">Disposed along with the decoder (the HTTP response, say).</param>
     /// <param name="endless">A live station (no length): if it ends, the connection dropped, which counts as an error so it gets reconnected.</param>
-    public BufferedDecoder(IAudioDecoder inner, IcyStream? icy = null, string? stationName = null, int? bitRateKbps = null, IDisposable? owned = null, bool endless = true)
+    /// <param name="stallTimeout">How long a live station may send nothing while buffering (<see cref="DefaultStallTimeout"/>).</param>
+    public BufferedDecoder(IAudioDecoder inner, IcyStream? icy = null, string? stationName = null, int? bitRateKbps = null, IDisposable? owned = null, bool endless = true,
+        TimeSpan? stallTimeout = null)
     {
         _endless = endless;
+        _stallTicks = (long)((stallTimeout ?? DefaultStallTimeout).TotalSeconds * Stopwatch.Frequency);
         IsLive = endless;
         // Asked once, here (off the UI thread): a decoder may have to read the end of the file to know.
         TotalFrames = endless ? null : inner.TotalFrames;
@@ -101,10 +109,25 @@ public sealed class BufferedDecoder : ILiveDecoder
     {
         lock (_lock)
         {
+            if (_stalled) return 0;
             var available = _writePos - _readPos;
             if (_buffering)
             {
-                if (available < _prebufferSamples && !EndOfStream) return 0;
+                if (available < _prebufferSamples && !EndOfStream)
+                {
+                    // A station that has gone quiet: the worker may be stuck in a read that never returns,
+                    // so the reader calls it. The player then sees the end and the error, and reconnects.
+                    if (_endless && Stopwatch.GetTimestamp() - _lastData > _stallTicks)
+                    {
+                        var seconds = (int)Math.Round((double)_stallTicks / Stopwatch.Frequency);
+                        Error = _writePos == 0
+                            ? $"The station answered but sent no audio for {seconds} seconds."
+                            : $"The station went quiet: no audio for {seconds} seconds.";
+                        _stalled = true;
+                        EndOfStream = true;
+                    }
+                    return 0;
+                }
                 _buffering = false;
             }
             var n = (int)Math.Min(buffer.Length - buffer.Length % Channels, available);
@@ -151,7 +174,8 @@ public sealed class BufferedDecoder : ILiveDecoder
                 var read = _inner.Read(chunk);
                 if (read == 0)
                 {
-                    if (_endless && !_stop) Error = "The station stopped sending.";
+                    if (_endless && !_stop && Error is null)
+                        Error = _inner is FfmpegDecoder { LastMessage: { } why } ? $"The station stopped sending ({why})." : "The station stopped sending.";
                     // A file that's finished may still be sought back into: wait for that (or the end).
                     lock (_lock)
                     {
@@ -169,13 +193,14 @@ public sealed class BufferedDecoder : ILiveDecoder
                     if (generation != _seekGeneration) continue; // decoded before a seek: stale
                     for (var i = 0; i < read; i++) _ring[(_writePos + i) % _ring.Length] = chunk[i];
                     _writePos += read;
+                    _lastData = Stopwatch.GetTimestamp();
                 }
             }
         }
         catch (Exception ex) when (!_stop)
         {
             Trace.WriteLine($"Stream stopped: {ex}");
-            Error = ex is IOException or HttpRequestException ? "The connection was lost." : ex.Message;
+            Error ??= ex is IOException or HttpRequestException ? "The connection was lost." : ex.Message;
         }
         catch (Exception) { /* stopping: the stream was closed under us */ }
         finally

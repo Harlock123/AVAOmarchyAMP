@@ -108,7 +108,7 @@ public static class HttpSource
                 var stream = await response.Content.ReadAsStreamAsync(ct);
                 var metaInt = int.TryParse(Header(response, "icy-metaint"), out var mi) ? mi : 0;
                 var icy = new IcyStream(stream, metaInt);
-                var mp3 = await Task.Run(() => new Mp3StreamDecoder(icy), ct); // reads the first frame
+                var mp3 = await FirstFrameAsync(icy, response, ct);
                 // A file on a server has a length and simply ends; a station has none and never should.
                 var endless = response.Content.Headers.ContentLength is null;
                 return new BufferedDecoder(mp3, icy, name, bitRate, response, endless);
@@ -122,6 +122,28 @@ public static class HttpSource
         {
             response.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>How long a station that has answered may take to send its first sound.</summary>
+    public static readonly TimeSpan FirstAudioTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Reads the first MP3 frame, or gives up after <see cref="FirstAudioTimeout"/>: a station that answers and
+    /// then sends nothing would otherwise hold "Connecting…" forever. Closing the response unblocks the read.
+    /// </summary>
+    private static async Task<Mp3StreamDecoder> FirstFrameAsync(IcyStream icy, HttpResponseMessage response, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(FirstAudioTimeout);
+        using var closeOnTimeout = timeout.Token.Register(response.Dispose);
+        try
+        {
+            return await Task.Run(() => new Mp3StreamDecoder(icy), CancellationToken.None);
+        }
+        catch (Exception) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new IOException($"The station answered but sent no audio for {(int)FirstAudioTimeout.TotalSeconds} seconds.");
         }
     }
 

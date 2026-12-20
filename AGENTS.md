@@ -95,7 +95,11 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   8 s of audio. Its `Read` returns 0 while (re)buffering, and only `EndOfStream` means it's over, so
   `OpenAlPlayer.Fill` leaves a buffer free and retries instead of ending the track. The source
   (re)starts only with a full queue (`StartIfReady`). A live stream (no Content-Length) that ends
-  sets `Error`, so the view model reconnects it (3 tries, backing off).
+  sets `Error`, so the view model reconnects it (3 tries, backing off). Silence counts as an end:
+  `BufferedDecoder` ends a live stream that has buffered nothing for 20 s (its `Read`, since the worker
+  may be stuck in a read), `HttpSource` gives an MP3 station 15 s for its first frame, and ffmpeg gets
+  `-rw_timeout`. When ffmpeg gives up, its last error line (`FfmpegDecoder.LastMessage`) goes in the
+  error. The same engine is in AVAAudioAtlas: change both.
 - **Opening is async.** `MainViewModel.Open` opens the decoder on a worker thread (a station can
   take seconds) and hands it to `IPlayer.Play(decoder, path)` on the UI thread. `_generation`
   discards a connect that finished after the user picked something else. Keep that check.

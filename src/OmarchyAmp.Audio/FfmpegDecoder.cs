@@ -19,6 +19,7 @@ public sealed class FfmpegDecoder : IAudioDecoder
     private readonly IReadOnlyDictionary<string, string>? _headers;
     private Process? _process;
     private Stream? _output;
+    private volatile string? _lastMessage;
     private byte[] _bytes = [];
     private int _carry; // bytes of a partial sample left over from the last read
 
@@ -43,6 +44,26 @@ public sealed class FfmpegDecoder : IAudioDecoder
     public int SampleRate => Rate;
     public long? TotalFrames { get; }
 
+    /// <summary>The last line ffmpeg wrote to its error output ("Server returned 403 Forbidden"), tidied: why it stopped, when it failed.</summary>
+    public string? LastMessage => _lastMessage;
+
+    /// <summary>
+    /// An ffmpeg error line without what only gets in the way: the "[https @ 0x55d…]" source tag and
+    /// a leading "address: ". Bounded, since an address in it comes from a station.
+    /// </summary>
+    public static string? Tidy(string? line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return null;
+        var text = line.Trim();
+        if (text.StartsWith('[') && text.IndexOf("] ", StringComparison.Ordinal) is var close and > 0) text = text[(close + 2)..];
+        if ((text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            && text.IndexOf(": ", StringComparison.Ordinal) is var colon and > 0)
+            text = text[(colon + 2)..];
+        text = text.Trim();
+        if (text.Length == 0) return null;
+        return text.Length > 160 ? text[..160] + "…" : text;
+    }
+
     public int Read(Span<float> buffer)
     {
         if (_output is null) return 0;
@@ -53,7 +74,12 @@ public sealed class FfmpegDecoder : IAudioDecoder
         while (got < want)
         {
             var n = _output.Read(_bytes, got, want - got);
-            if (n == 0) break;
+            if (n == 0)
+            {
+                // The pipe ended: let ffmpeg finish, so its last words (why it stopped) are in.
+                if (got == 0 && _process is { } ended && ended.WaitForExit(2000)) ended.WaitForExit();
+                break;
+            }
             got += n;
             if (got >= Stereo * sizeof(float) && got >= want / 4) break; // enough to keep the queue fed
         }
@@ -86,7 +112,8 @@ public sealed class FfmpegDecoder : IAudioDecoder
         {
             var agent = _headers is not null && _headers.TryGetValue("User-Agent", out var ua) ? ua
                 : $"{OmarchyAmp.Core.MusicLibrary.ClientName}/{OmarchyAmp.Core.MusicLibrary.ClientVersion}";
-            foreach (var arg in new[] { "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5", "-user_agent", agent })
+            // -rw_timeout (microseconds): a server that stops sending is an error, not a wait forever.
+            foreach (var arg in new[] { "-rw_timeout", "15000000", "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5", "-user_agent", agent })
                 info.ArgumentList.Add(arg);
             if (_headers is not null)
             {
@@ -99,8 +126,14 @@ public sealed class FfmpegDecoder : IAudioDecoder
         if (seconds > 0) { info.ArgumentList.Add("-ss"); info.ArgumentList.Add(seconds.ToString("0.###", CultureInfo.InvariantCulture)); }
         foreach (var arg in new[] { "-i", _path, "-vn", "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "2", "-ar", "44100", "-" })
             info.ArgumentList.Add(arg);
+        _lastMessage = null;
         _process = Process.Start(info) ?? throw new IOException("Could not start ffmpeg.");
-        _process.ErrorDataReceived += (_, e) => { if (e.Data is { Length: > 0 }) Trace.WriteLine($"ffmpeg: {e.Data}"); };
+        _process.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is not { Length: > 0 } line) return;
+            Trace.WriteLine($"ffmpeg: {line}");
+            if (Tidy(line) is { } tidy) _lastMessage = tidy;
+        };
         _process.BeginErrorReadLine();
         _output = _process.StandardOutput.BaseStream;
         _carry = 0;
