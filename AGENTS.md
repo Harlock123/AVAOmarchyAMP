@@ -13,6 +13,7 @@ executable per platform.
 ```bash
 dotnet build AVAOmarchyAMP.slnx -warnaserror
 dotnet test AVAOmarchyAMP.slnx                       # headless; no audio device needed
+native/ffmpeg/build.sh system                        # the built-in FFmpeg against the system's (or a rid, with Zig)
 dotnet run --project src/OmarchyAmp.Avalonia -- <files or folders>
 ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run silently (OpenAL's null backend)
 ```
@@ -46,15 +47,18 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   deny-by-default WASI preview 1, and `CliampAbi` translates cliamp's host calls and events to and
   from the host's), `PlaylistFiles` (M3U/PLS), `ThemePalette` (reads Omarchy's
   `colors.toml`), `TimeText`.
+- `native/ffmpeg`: the built-in FFmpeg's shim and build script (see the rule below).
 - `src/OmarchyAmp.Audio`: `IPlayer` and `OpenAlPlayer` (OpenAL Soft streaming), `NullPlayer` (no
   device), and the decoders behind `IAudioDecoder`: WAV, MP3 (NLayer), Vorbis (NVorbis), and
-  everything else through `FfmpegDecoder`. Streams go through `HttpSource`, which resolves M3U/PLS,
-  then `IcyStream` (strips ICY metadata) and `Mp3StreamDecoder` (its own MP3 frame parser feeding
-  NLayer's `MpegFrameDecoder`, since `MpegFile` needs to seek), or ffmpeg for other codecs. A file on
+  everything else through the built-in FFmpeg (`LibAvDecoder`), else `FfmpegDecoder`. Streams go through
+  `HttpSource`, which resolves M3U/PLS, then `IcyStream` (strips ICY metadata) and `Mp3StreamDecoder`
+  (its own MP3 frame parser feeding NLayer's `MpegFrameDecoder`, since `MpegFile` needs to seek), or the
+  built-in FFmpeg for other codecs (`HlsStream` for `.m3u8`). A file on
   a server (Content-Length, `Accept-Ranges: bytes`, no ICY) instead goes through `HttpRangeStream`
   (256 KB range requests, up to 16 MB cached) into the normal seekable file decoders. A page on a
   site yt-dlp is for (`YtDlp.Handles`), or any address that turns out to be HTML, goes through
-  `WebSource`: yt-dlp resolves it, then `FfmpegDecoder` plays the address with its headers. Everything
+  `WebSource`: yt-dlp resolves it, then the built-in FFmpeg plays the address, fetched with its headers
+  (`HttpRangeStream` for a file, so it seeks). Everything
   from the network is wrapped in `BufferedDecoder`, whose `IsLive` says station (no seek, 1×) or
   file (seeks via its worker thread). `SampleTap` keeps recent audio with frame numbers for
   the visualizer.
@@ -97,7 +101,7 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   (re)starts only with a full queue (`StartIfReady`). A live stream (no Content-Length) that ends
   sets `Error`, so the view model reconnects it (3 tries, backing off). Silence counts as an end:
   `BufferedDecoder` ends a live stream that has buffered nothing for 20 s (its `Read`, since the worker
-  may be stuck in a read), `HttpSource` gives an MP3 station 15 s for its first frame, and ffmpeg gets
+  may be stuck in a read), `HttpSource` gives a station 15 s for its first audio (MP3 or built-in FFmpeg), and ffmpeg gets
   `-rw_timeout`. When ffmpeg gives up, its last error line (`FfmpegDecoder.LastMessage`) goes in the
   error. The same engine is in AVAAudioAtlas: change both.
 - **Opening is async.** `MainViewModel.Open` opens the decoder on a worker thread (a station can
@@ -124,8 +128,9 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - **yt-dlp addresses expire.** Lists and playlists keep the page URL (`webpage_url`); the audio
   address is resolved only when a track is opened (`-f bestaudio/best --no-playlist`), and a
   reconnect resolves it again. Listings use `--flat-playlist` so a search is one quick call. Pass
-  yt-dlp's `http_headers` on to ffmpeg, and keep `-request_size` (1 MB, when ffmpeg has it):
-  YouTube slows a single open-ended request to playing speed. A YouTube uploader is a channel, so
+  yt-dlp's `http_headers` on with every request (`HttpRangeStream` for the built-in FFmpeg; ffmpeg's
+  `-headers` and `-request_size`, 1 MB when it has it, for the fallback): YouTube slows a single
+  open-ended request to playing speed, which ranged requests avoid. A YouTube uploader is a channel, so
   it goes in `StationTrack.Album` (the details line), not `Artist`.
 - **Downloads never store secrets.** `Downloader.Key` drops sign-in and format parameters
   (`u t s p v c f`, `api_key`, `X-Plex-Token`...) from server addresses, so a new token still finds
@@ -171,7 +176,23 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 - **Single-key shortcuts are ignored while a text box has focus**, so typing a station name
   doesn't toggle shuffle. Ctrl shortcuts still work.
 - **Decoders yield float samples in whole frames.** The player folds more than two channels into
-  stereo. `ffmpeg` always yields 44.1 kHz stereo float. Seeking restarts it.
+  stereo. The built-in FFmpeg and `ffmpeg` always yield 44.1 kHz stereo float. Seeking restarts `ffmpeg`.
+- **The built-in FFmpeg** (`LibAv`, `LibAvDecoder`, `HlsStream`) decodes everything but MP3, Ogg Vorbis and
+  WAV, in-process, so nothing needs installing. `native/ffmpeg/build.sh` cross-compiles (Zig) a minimal,
+  audio-only, LGPL FFmpeg plus `avashim.c` into one library per platform, exporting only `ava_*` with plain C
+  types (C# never touches FFmpeg's structs); CI's `native` job builds it, cached on `native/ffmpeg/**`, and the
+  rest download it into `src/OmarchyAmp.Audio/native/<rid>/` (git-ignored). `Directory.Build.targets` adds it to
+  the programs (app and tests), not the Audio library, which the SDK builds without the RuntimeIdentifier;
+  `check_single_file.py` checks that each packed library's machine matches the program's, and `--version` says
+  `Built-in FFmpeg 9.x`. Locally: `native/ffmpeg/build.sh system` (or a rid, with Zig). The app does all
+  networking: FFmpeg gets bytes through a read callback (and seek, for files), so there's no TLS in it, ICY
+  titles work for AAC, and HLS is `HlsStream` in C#. Callbacks catch everything; `LibAvDecoder.Dispose` closes
+  the stream first and frees FFmpeg only once a read has come back. Keep the GPL and non-free parts out of
+  `build.sh` (no `--enable-gpl`/`--enable-nonfree`), add a codec there with a fixture in
+  `tests/OmarchyAmp.Tests/Fixtures/audio`, and change the shim's `AVA_ABI` with any signature. An installed
+  `ffmpeg` (`FfmpegDecoder`) is the fallback when the library is missing, or when it turns a file down
+  (`AudioDecoders.OpenWithFfmpeg`); downloads still use it for tagging. The same engine is in AVAAudioAtlas,
+  where the shim and build script came from: change both.
 - **NVorbis can't seek some files** ("GranulePos mismatch"). `VorbisDecoder.Seek` falls back to
   reopening and decoding forward. Seek failures must never stop playback.
 - **Colours** come only from the `Amp*` dynamic resources (and `SystemAccentColor`), which

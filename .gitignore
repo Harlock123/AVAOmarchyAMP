@@ -10,3 +10,8 @@ publish/
 artifacts/
 soak-failures/
 trailer-out/
+
+# Built by native/ffmpeg/build.sh (CI builds and caches them)
+src/OmarchyAmp.Audio/native/*/libavaffmpeg.*
+src/OmarchyAmp.Audio/native/*/avaffmpeg.*
+native/ffmpeg/.cache/

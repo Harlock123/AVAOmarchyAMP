@@ -4,9 +4,9 @@ using System.Globalization;
 namespace OmarchyAmp.Audio;
 
 /// <summary>
-/// Any other format (FLAC, M4A/AAC, Opus, WMA, AIFF...) decoded by an <c>ffmpeg</c> found on the
-/// PATH, which streams 32-bit float stereo at 44.1 kHz through a pipe. Seeking restarts ffmpeg at
-/// the new time. cliamp leans on ffmpeg the same way.
+/// The fallback for a build without the built-in FFmpeg (<see cref="LibAv"/>): any other format (FLAC,
+/// M4A/AAC, Opus, WMA, AIFF...) decoded by an <c>ffmpeg</c> found on the PATH, which streams 32-bit float
+/// stereo at 44.1 kHz through a pipe. Seeking restarts ffmpeg at the new time.
 /// </summary>
 public sealed class FfmpegDecoder : IAudioDecoder
 {

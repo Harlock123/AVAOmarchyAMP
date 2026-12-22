@@ -9,8 +9,9 @@ namespace OmarchyAmp.Audio;
 /// <summary>
 /// Opens http(s) audio: radio stations, playlists that point at them (M3U, PLS), and files on
 /// servers. MP3 (what nearly every station sends) is decoded in managed code with ICY "now playing"
-/// titles. Anything else (AAC, Ogg, Opus, HLS) is handed to ffmpeg. Either way it comes back
-/// wrapped in a <see cref="BufferedDecoder"/>.
+/// titles. Anything else (AAC, Ogg, Opus, HLS) goes to the built-in FFmpeg (<see cref="LibAv"/>), fed by
+/// this connection (an AAC station keeps its titles too), or, in a build without it, to an installed
+/// ffmpeg. Either way it comes back wrapped in a <see cref="BufferedDecoder"/>.
 /// </summary>
 public static class HttpSource
 {
@@ -68,8 +69,10 @@ public static class HttpSource
                 var text = await ReadSmallAsync(response, ct);
                 if (PlaylistFiles.IsHls(text))
                 {
+                    var playlistUri = response.RequestMessage?.RequestUri ?? new Uri(url);
                     response.Dispose();
-                    return Ffmpeg(url, null, null);
+                    if (!LibAv.IsAvailable) return Ffmpeg(url, null, null);
+                    return await OpenHlsAsync(playlistUri, text, null, null, ct);
                 }
                 var first = PlaylistFiles.Parse(text, response.RequestMessage?.RequestUri?.ToString() ?? url)
                     .FirstOrDefault(e => PlaylistFiles.IsUrl(e.Location))
@@ -108,13 +111,24 @@ public static class HttpSource
                 var stream = await response.Content.ReadAsStreamAsync(ct);
                 var metaInt = int.TryParse(Header(response, "icy-metaint"), out var mi) ? mi : 0;
                 var icy = new IcyStream(stream, metaInt);
-                var mp3 = await FirstFrameAsync(icy, response, ct);
+                var mp3 = await FirstAudioAsync(() => new Mp3StreamDecoder(icy), response, ct);
                 // A file on a server has a length and simply ends; a station has none and never should.
                 var endless = response.Content.Headers.ContentLength is null;
                 return new BufferedDecoder(mp3, icy, name, bitRate, response, endless);
             }
 
-            // AAC, Ogg, Opus... ffmpeg makes its own connection.
+            // AAC, Ogg, Opus...: the built-in FFmpeg reads this same connection (ICY titles and all).
+            if (LibAv.IsAvailable)
+            {
+                var stream = await response.Content.ReadAsStreamAsync(ct);
+                var metaInt = int.TryParse(Header(response, "icy-metaint"), out var mi) ? mi : 0;
+                var icy = new IcyStream(stream, metaInt);
+                var hint = LibAv.FormatFor(type);
+                var decoder = await FirstAudioAsync(() => new LibAvDecoder(icy, hint), response, ct);
+                var endless = response.Content.Headers.ContentLength is null;
+                return new BufferedDecoder(decoder, icy, name, bitRate ?? decoder.BitRateKbps, response, endless);
+            }
+            // Without it, an installed ffmpeg makes its own connection.
             response.Dispose();
             return Ffmpeg(url, name, bitRate);
         }
@@ -129,17 +143,18 @@ public static class HttpSource
     public static readonly TimeSpan FirstAudioTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// Reads the first MP3 frame, or gives up after <see cref="FirstAudioTimeout"/>: a station that answers and
-    /// then sends nothing would otherwise hold "Connecting…" forever. Closing the response unblocks the read.
+    /// Opens a decoder, which reads the first audio, or gives up after <see cref="FirstAudioTimeout"/>: a station
+    /// that answers and then sends nothing would otherwise hold "Connecting…" forever. Closing
+    /// <paramref name="connection"/> (the response, or the HLS stream) unblocks the read.
     /// </summary>
-    private static async Task<Mp3StreamDecoder> FirstFrameAsync(IcyStream icy, HttpResponseMessage response, CancellationToken ct)
+    private static async Task<T> FirstAudioAsync<T>(Func<T> open, IDisposable connection, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(FirstAudioTimeout);
-        using var closeOnTimeout = timeout.Token.Register(response.Dispose);
+        using var closeOnTimeout = timeout.Token.Register(connection.Dispose);
         try
         {
-            return await Task.Run(() => new Mp3StreamDecoder(icy), CancellationToken.None);
+            return await Task.Run(open, CancellationToken.None);
         }
         catch (Exception) when (timeout.IsCancellationRequested && !ct.IsCancellationRequested)
         {
@@ -150,9 +165,90 @@ public static class HttpSource
     private static BufferedDecoder Ffmpeg(string url, string? name, int? bitRate) =>
         new(new FfmpegDecoder(url), null, name, bitRate);
 
+    /// <summary>An HLS station (or recording), decoded by the built-in FFmpeg.</summary>
+    private static async Task<BufferedDecoder> OpenHlsAsync(Uri uri, string text, IReadOnlyDictionary<string, string>? headers, string? name, CancellationToken ct)
+    {
+        var hls = await HlsStream.OpenAsync(Client, uri, text, headers, ct);
+        try
+        {
+            var decoder = await FirstAudioAsync(() => new LibAvDecoder(hls, duration: hls.Duration), hls, ct);
+            return new BufferedDecoder(decoder, null, name, decoder.BitRateKbps, null, endless: hls.IsLive);
+        }
+        catch
+        {
+            hls.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// The audio behind a web page, at the address yt-dlp found (with the headers it says the server wants), decoded
+    /// by the built-in FFmpeg: an HLS playlist, a file fetched in ranges (so it seeks), or a plain stream.
+    /// </summary>
+    public static async Task<BufferedDecoder> OpenMediaAsync(string url, IReadOnlyDictionary<string, string>? headers, string? name, TimeSpan? duration, bool live, CancellationToken ct = default)
+    {
+        using var headerTimeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        headerTimeout.CancelAfter(TimeSpan.FromSeconds(15));
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        AddHeaders(request, headers);
+        HttpResponseMessage response;
+        try
+        {
+            response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, headerTimeout.Token);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new IOException("The server didn't answer.");
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new IOException($"Can't connect: {ex.Message}", ex);
+        }
+        try
+        {
+            if (!response.IsSuccessStatusCode) throw new IOException($"The server said {(int)response.StatusCode} {response.ReasonPhrase}.");
+            var type = response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant() ?? "";
+            var finalUri = response.RequestMessage?.RequestUri ?? new Uri(url);
+            if (IsPlaylist(type, finalUri.AbsolutePath))
+            {
+                var text = await ReadSmallAsync(response, ct);
+                response.Dispose();
+                return await OpenHlsAsync(finalUri, text, headers, name, ct);
+            }
+            var length = response.Content.Headers.ContentLength;
+            if (!live && length > 0 && response.Headers.AcceptRanges.Contains("bytes"))
+            {
+                response.Dispose();
+                var file = new HttpRangeStream(Client, finalUri, length.Value, headers);
+                var decoder = await FirstAudioAsync(() => new LibAvDecoder(file, duration: duration), file, ct);
+                return new BufferedDecoder(decoder, null, name, decoder.BitRateKbps, null, endless: false);
+            }
+            var stream = await response.Content.ReadAsStreamAsync(ct);
+            var plain = await FirstAudioAsync(() => new LibAvDecoder(stream, LibAv.FormatFor(type), duration: duration), response, ct);
+            return new BufferedDecoder(plain, null, name, plain.BitRateKbps, response, endless: live);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Puts the headers a server wants (yt-dlp says which) on a request; its own User-Agent replaces ours.</summary>
+    internal static void AddHeaders(HttpRequestMessage request, IReadOnlyDictionary<string, string>? headers)
+    {
+        if (headers is null) return;
+        foreach (var (key, value) in headers)
+        {
+            if (key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase)) request.Headers.UserAgent.Clear();
+            if (!request.Headers.TryAddWithoutValidation(key, value)) request.Content?.Headers.TryAddWithoutValidation(key, value);
+        }
+    }
+
     /// <summary>
     /// A remote MP3, Ogg Vorbis or WAV, decoded in managed code from an <see cref="HttpRangeStream"/>
-    /// (so it has a length and seeks); other formats go to ffmpeg, which seeks over HTTP itself.
+    /// (so it has a length and seeks); other formats to the built-in FFmpeg, from the same kind of stream (or, without
+    /// it, to an installed ffmpeg, which seeks over HTTP itself).
     /// Null if it isn't audio we recognise (the caller then treats it as a stream).
     /// </summary>
     private static BufferedDecoder? OpenRemoteFile(Uri url, long length, string type, string path)
@@ -168,7 +264,12 @@ public static class HttpSource
             _ => null,
         };
         if (kind is null) return null;
-        if (kind == "ffmpeg") return new BufferedDecoder(new FfmpegDecoder(url.ToString(), probe: true), endless: false);
+        if (kind == "ffmpeg")
+        {
+            if (!LibAv.IsAvailable) return new BufferedDecoder(new FfmpegDecoder(url.ToString(), probe: true), endless: false);
+            var remote = new HttpRangeStream(Client, url, length);
+            return new BufferedDecoder(new LibAvDecoder(remote), endless: false); // closes the stream if it can't open
+        }
 
         var stream = new HttpRangeStream(Client, url, length);
         try

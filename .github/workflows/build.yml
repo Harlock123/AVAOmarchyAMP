@@ -24,10 +24,54 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
-  test:
+  native:
+    # The built-in FFmpeg (native/ffmpeg: a minimal audio-only LGPL build and its shim, one library per platform),
+    # cross-compiled for all ten here with Zig. Cached on native/ffmpeg's files, so it's built again only when
+    # they change (a new FFmpeg, say); the other jobs take it from this one's artifact.
     runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
     steps:
       - uses: actions/checkout@v7
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            src/OmarchyAmp.Audio/native/*/libavaffmpeg.*
+            src/OmarchyAmp.Audio/native/*/avaffmpeg.*
+          key: avaffmpeg-${{ hashFiles('native/ffmpeg/**') }}
+      - name: Install Zig
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/zig.tar.xz" https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/zig" && tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
+          echo "$RUNNER_TEMP/zig" >> "$GITHUB_PATH"
+      - name: Build FFmpeg for every platform
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: native/ffmpeg/build.sh
+      - name: Check what each library exports
+        # Only the shim's ava_* functions, so FFmpeg inside can't clash with another copy in the process.
+        run: |
+          ls -l src/OmarchyAmp.Audio/native/*/*avaffmpeg*
+          exports="$(nm -D --defined-only src/OmarchyAmp.Audio/native/linux-x64/libavaffmpeg.so | awk '{print $3}')"
+          echo "$exports"
+          ! grep -v '^ava_' <<<"$exports"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: avaffmpeg
+          path: |
+            src/OmarchyAmp.Audio/native/*/libavaffmpeg.*
+            src/OmarchyAmp.Audio/native/*/avaffmpeg.*
+          if-no-files-found: error
+
+  test:
+    needs: [native]
+    runs-on: ubuntu-24.04  # pinned: ubuntu-latest moves to 26 on 2026-10-19
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: avaffmpeg
+          path: src/OmarchyAmp.Audio/native
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.401' # pinned: 10.0.403 won't download (HTTP 409 from Microsoft, 2026-10-25)
@@ -57,6 +101,10 @@ jobs:
           - osx-arm64
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: avaffmpeg
+          path: src/OmarchyAmp.Audio/native
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.401' # pinned: 10.0.403 won't download (HTTP 409 from Microsoft, 2026-10-25)
@@ -70,7 +118,7 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           -p:DebugType=none
           -o publish/${{ matrix.rid }}
-      - name: Check it is one file, with OpenAL inside
+      - name: Check it is one file, with OpenAL and FFmpeg inside
         # One file to download and run: native libraries are packed in and unpacked to a temporary folder on
         # the first start. IncludeAllContentForSelfExtract (a legacy mode the SDK warns about) is what makes
         # sound work: it makes AppContext.BaseDirectory that folder, where Silk.NET looks for OpenAL. The musl
@@ -78,12 +126,26 @@ jobs:
         shell: bash
         run: |
           case "${{ matrix.rid }}" in
-            win-*)        program=AVAOmarchyAMP.exe; libs="soft_oal.dll" ;;
-            linux-musl-*) program=AVAOmarchyAMP;     libs="" ;;
-            linux-*)      program=AVAOmarchyAMP;     libs="libopenal.so" ;;
-            osx-*)        program=AVAOmarchyAMP;     libs="libopenal.dylib" ;;
+            win-*)        program=AVAOmarchyAMP.exe; libs="soft_oal.dll avaffmpeg.dll" ;;
+            linux-musl-*) program=AVAOmarchyAMP;     libs="libavaffmpeg.so" ;;
+            linux-*)      program=AVAOmarchyAMP;     libs="libopenal.so libavaffmpeg.so" ;;
+            osx-*)        program=AVAOmarchyAMP;     libs="libopenal.dylib libavaffmpeg.dylib" ;;
           esac
           python3 tools/check_single_file.py "publish/${{ matrix.rid }}/$program" $libs
+      - name: Check the built-in FFmpeg loads
+        # The Linux x64 builds start here (the musl one in Alpine) and must find their decoder; the macOS arm64 one
+        # is checked the same way in Package.
+        if: matrix.rid == 'linux-x64' || matrix.rid == 'linux-musl-x64'
+        shell: bash
+        run: |
+          dir="$PWD/publish/${{ matrix.rid }}"
+          if [[ "${{ matrix.rid }}" == linux-musl-x64 ]]; then
+            out="$(docker run --rm -v "$dir:/app:ro" alpine:3 sh -c 'apk add --no-cache -q libstdc++ libgcc icu-libs >/dev/null && /app/AVAOmarchyAMP --version')"
+          else
+            out="$("$dir/AVAOmarchyAMP" --version)"
+          fi
+          echo "$out"
+          grep -q '^Built-in FFmpeg 9\.' <<<"$out"
       - name: Package
         # Windows gets a zip; everything else a tar.gz, which keeps the executable bit. On macOS the program
         # goes in an app bundle, AVAOmarchyAMP.app, with its icon, so Finder and the Dock show it and it opens
@@ -120,6 +182,7 @@ jobs:
               out="$("$app/Contents/MacOS/AVAOmarchyAMP" --version)"
               echo "$out"
               [[ "$out" == "AVAOmarchyAMP $version"* ]]
+              [[ "$out" == *"Built-in FFmpeg 9."* ]]
             fi
             # COPYFILE_DISABLE: no ._ AppleDouble files for the Mac's extended attributes.
             COPYFILE_DISABLE=1 tar -czf "../../artifacts/$name.tar.gz" .
@@ -142,6 +205,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
+          pattern: AVAOmarchyAMP-*  # the programs, not the native libraries they were built with
           merge-multiple: true
           # The builds were uploaded as their own .zip/.tar.gz files: keep them that way.
           skip-decompress: true

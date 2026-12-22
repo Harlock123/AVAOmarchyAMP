@@ -31,8 +31,9 @@ per system, with everything inside (no .NET to install):
 
 ## What it does (so far)
 
-- **Local playback**: MP3, Ogg Vorbis and WAV are decoded in managed code. FLAC, M4A/AAC, Opus,
-  WMA and AIFF are decoded by `ffmpeg`, if it's installed.
+- **Local playback**: MP3, Ogg Vorbis and WAV are decoded in managed code; FLAC, M4A/AAC/ALAC,
+  Opus, WMA and AIFF by the FFmpeg built into the program, so nothing needs installing. A file in a
+  rarer codec it leaves out still plays through an installed `ffmpeg`.
 - **Visualizers**: a 32-band spectrum analyzer with LED segments and falling peak caps, an
   oscilloscope, and nine more in the spirit of cliamp's: Mirror, Columns, Flame, Matrix, Retro
   (synthwave), Pulse, Heartbeat, Fireworks and Nightrider (K.I.T.T.'s scanner). They're kept in
@@ -75,11 +76,11 @@ per system, with everything inside (no .NET to install):
   lists any link [yt-dlp](https://github.com/yt-dlp/yt-dlp) can read (a video, a playlist, a
   channel, a SoundCloud set, a Bandcamp album). Open a playlist, double-click a track and the rest
   follow, or add them to your playlist, where they stay as links. yt-dlp finds each track's audio
-  when it plays, and ffmpeg plays it, seeking included (in 1 MB requests, so YouTube doesn't
-  throttle it); live streams play live. Needs `yt-dlp` and `ffmpeg` installed.
+  when it plays, and the built-in FFmpeg plays it, seeking included (fetched in 256 KB ranges, so
+  YouTube doesn't throttle it); live streams play live. Needs `yt-dlp` installed.
 - **Downloads for offline**: select playlist tracks from a server, a station's songs or the Web
   tab and press **Download** (or right-click). Server files are saved as they are; web tracks as
-  yt-dlp's best audio, unconverted and tagged by ffmpeg; all named `Artist/Album/01 Artist -
+  yt-dlp's best audio, unconverted and tagged by `ffmpeg` if it's installed; all named `Artist/Album/01 Artist -
   Title`, in `~/Music/AVAOmarchyAMP` or a folder you choose. A downloaded track then always plays
   from its file, and the Library tab's **Downloads** browses them with no network at all.
 - **Files on the web**: a track or file on a server (like cliamp's station tracks or the Omarchy
@@ -87,7 +88,8 @@ per system, with everything inside (no .NET to install):
   pieces as it plays, so it starts at once and never downloads more than it needs.
 - **HTTP streams**: paste any stream, `.m3u` or `.pls` URL into the Radio tab (**Ctrl+L**), pass
   it on the command line, or put it in a playlist file. MP3 streams (nearly every station) are
-  decoded in managed code on every platform. AAC, Ogg, Opus and HLS go through `ffmpeg`.
+  decoded in managed code on every platform; AAC and HE-AAC (with their song titles), Ogg, Opus
+  and HLS by the built-in FFmpeg.
 - **Playlist**: add files, whole folders, M3U/PLS playlists or stream URLs (button, Ctrl+O, drag and
   drop, or the command line), shuffle, and repeat (off, all, one).
 - **A control CLI**, as cliamp has: `AVAOmarchyAMP next`, `status`, `volume +5`, `seek 1:30`,

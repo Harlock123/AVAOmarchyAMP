@@ -24,4 +24,28 @@
       <NativeCopyLocalItems Include="@(_AvaOalNative->'$(_AvaOpenAlDir)$(RuntimeIdentifier)/soft_oal.dll')" />
     </ItemGroup>
   </Target>
+
+  <!--
+    The built-in FFmpeg: src/OmarchyAmp.Audio/native/<rid>/ holds what native/ffmpeg/build.sh made (CI builds
+    it; locally, `native/ffmpeg/build.sh system` or a rid). It goes beside the program, which packs it into the
+    single file. It's added here, to the programs (the app and the test runner), not in OmarchyAmp.Audio:
+    the SDK builds a referenced library without the RuntimeIdentifier, so the library can't tell which
+    platform is being published, and would hand every one the build machine's copy. A build for no
+    particular platform (dotnet build, test, run) takes the machine's own.
+  -->
+  <PropertyGroup Condition="'$(OutputType)' == 'Exe' or '$(OutputType)' == 'WinExe'">
+    <_AvaFfRid>$(RuntimeIdentifier)</_AvaFfRid>
+    <!-- The portable id (a distribution's own SDK says arch-x64 and the like). -->
+    <_AvaFfArch>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_AvaFfArch>
+    <_AvaFfRid Condition="'$(_AvaFfRid)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-$(_AvaFfArch)</_AvaFfRid>
+    <_AvaFfRid Condition="'$(_AvaFfRid)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-$(_AvaFfArch)</_AvaFfRid>
+    <_AvaFfRid Condition="'$(_AvaFfRid)' == ''">linux-$(_AvaFfArch)</_AvaFfRid>
+    <_AvaFfName>libavaffmpeg.so</_AvaFfName>
+    <_AvaFfName Condition="$(_AvaFfRid.StartsWith('win-'))">avaffmpeg.dll</_AvaFfName>
+    <_AvaFfName Condition="$(_AvaFfRid.StartsWith('osx-'))">libavaffmpeg.dylib</_AvaFfName>
+    <_AvaFfPath>$(MSBuildThisFileDirectory)src/OmarchyAmp.Audio/native/$(_AvaFfRid)/$(_AvaFfName)</_AvaFfPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_AvaFfPath)' != '' and Exists('$(_AvaFfPath)')">
+    <None Include="$(_AvaFfPath)" Link="$(_AvaFfName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

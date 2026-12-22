@@ -6,7 +6,7 @@ namespace OmarchyAmp.Avalonia;
 
 internal static class Program
 {
-    /// <summary>"0.3.0", from the project's Version.</summary>
+    /// <summary>"1.0.0", from the project's Version.</summary>
     public static string Version => typeof(Program).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "?";
 
     [STAThread]
@@ -14,6 +14,15 @@ internal static class Program
     {
         // Linux: put the player in the app launcher, with its icon (or take it out). Done here, not by a player.
         if (DesktopEntry.IsCommand(args)) return DesktopCommand(args[0].ToLowerInvariant());
+
+        // The version, and whether the packed-in FFmpeg loads: the build checks both from this.
+        if (args is ["version" or "--version" or "-v"])
+        {
+            AttachParentConsole();
+            Console.WriteLine($"AVAOmarchyAMP {Version}");
+            Console.WriteLine(OmarchyAmp.Audio.LibAv.Version is { } ffmpeg ? $"Built-in FFmpeg {ffmpeg}" : "Built-in FFmpeg: missing");
+            return 0;
+        }
 
         // A control command (AVAOmarchyAMP next, status, volume +5...) goes to the running player.
         if (RemoteCli.IsCommand(args))
