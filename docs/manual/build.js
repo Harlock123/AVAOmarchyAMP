@@ -133,7 +133,7 @@ H2("What it does");
 P("Drop music on the window and it plays, with the clock, the track's details and a 32-band spectrum analyzer at the top, the controls under them, and the playlist (or the radio) below.");
 Img("player.png", "AVAOmarchyAMP playing the third song of an album, in Omarchy's Tokyo Night theme.", 3.9);
 Bullets([
-  "**Local files**: MP3, Ogg Vorbis and WAV are played by the app itself; FLAC, M4A/AAC, Opus, WMA and AIFF too when `ffmpeg` is installed.",
+  "**Local files**: MP3, Ogg Vorbis, WAV, FLAC, M4A/AAC, Opus, WMA and AIFF, all played by the app itself.",
   "**A visualizer** in sync with what you hear: spectrum bars with falling peaks, an oscilloscope, and nine more, from fire and falling code to a synthwave grid, a heart monitor, fireworks and K.I.T.T.'s scanner.",
   "**An equalizer**: ten bands at Winamp's frequencies, a preamp, fifteen presets and a live response curve.",
   "**Speed and mono**: 0.25× to 2× with the pitch kept, and stereo folded to mono.",
@@ -151,7 +151,7 @@ H2("Four ideas behind it");
 Bullets([
   "**What you see is what you hear.** The visualizer shows the sound coming out of the speakers now, not what was decoded a quarter of a second ago, so the bars land on the beat.",
   "**It never stops for the network.** Radio and web files are fetched on their own thread with seconds of audio in hand; a slow connection buffers, a dropped one reconnects.",
-  "**Nothing to install.** The app is one file with everything it needs, its own audio output included. Only the rarer formats want `ffmpeg`.",
+  "**Nothing to install.** The app is one file with everything it needs, its own audio output and FFmpeg decoders included.",
   "**It fits in.** On Omarchy it wears the desktop's theme and changes with it; elsewhere it follows the computer's light or dark setting, unless you choose a theme.",
 ]);
 
@@ -213,9 +213,9 @@ Bullets([
 H2("Formats");
 TableOf(["Format", "Played by"], [
   ["MP3, Ogg Vorbis, WAV", "The app itself, on every system."],
-  ["FLAC, M4A/AAC, Opus, WMA, AIFF", "`ffmpeg`, if it is installed and on the path. Without it these files report that ffmpeg is needed."],
+  ["FLAC, M4A/AAC/ALAC, Opus, WMA, AIFF", "The FFmpeg built into the app, on every system. Nothing to install."],
 ], [3600, 5760]);
-Note("On Omarchy and most Linux systems ffmpeg is already installed. On Windows, `winget install ffmpeg`; on macOS, `brew install ffmpeg`.");
+Note("A file in a rare codec that the built-in FFmpeg leaves out still plays if `ffmpeg` is installed: the app hands it over by itself.");
 
 H1("The visualizer");
 P("The visualizer shows the sound as you hear it. Click it, or press V, to step to the next one; right-click it to choose from the list. The one you pick is remembered.");
@@ -298,7 +298,7 @@ Bullets([
   "A station that drops is reconnected by itself, up to three times, waiting a little longer each time. One that goes quiet counts as dropped: 15 seconds with no sound after it answers, or 20 seconds of silence once playing.",
   "Seeking and speed are off: a live station can't be wound or hurried.",
 ]);
-Note("MP3 stations, which are nearly all of them, are played by the app itself. AAC, Ogg, Opus and HLS stations need ffmpeg.");
+Note("Every station plays without installing anything: MP3 by the app itself, AAC, Ogg, Opus and HLS by its built-in FFmpeg. AAC stations show their song titles too.");
 
 H1("A station's songs");
 P("cliamp's stations publish the list of songs they play. Press **Tracks ›** on a station, or select it and press →, to see them, and pick any one to play.");
@@ -318,7 +318,7 @@ TableOf(["The server sends", "It plays as"], [
   ["A file with a known size (an MP3 or Ogg on a web server, a cliamp station's song, the Omarchy anthem)", "A file: its length, the seek bar and the speed all work. It's fetched in pieces as it plays, so it starts at once and never downloads more than it needs."],
   ["A stream with no end (a radio station)", "Live radio, at 1×."],
   ["An M3U or PLS playlist", "Its first entry."],
-  ["An HLS stream (`.m3u8`)", "Live, through ffmpeg."],
+  ["An HLS stream (`.m3u8`)", "Live, through the built-in FFmpeg."],
   ["A web page (YouTube, SoundCloud, Bandcamp…)", "The page's audio, found by yt-dlp (chapter 12)."],
 ], [4200, 5160]);
 
@@ -359,7 +359,7 @@ Bullets([
   "**+ Playlist** adds the selected track to the playlist; with an album or playlist selected, it adds all of its tracks. **Add all** adds every track listed.",
   "The title line shows the album or playlist before the track's name, and the track details show its format, such as FLAC or MP3.",
 ]);
-P("Tracks play as the original files, not converted: the seek bar and the speed work, and they are fetched in pieces as they play (chapter 10). MP3, Ogg and WAV are played by the app itself; FLAC and other formats need ffmpeg, as files on your computer do.");
+P("Tracks play as the original files, not converted: the seek bar and the speed work, and they are fetched in pieces as they play (chapter 10). Every format plays, as files on your computer do.");
 
 H1("Music from the web");
 P("The **Web** tab plays music from YouTube, SoundCloud, Bandcamp and the many other sites that **yt-dlp** can read, as cliamp does. Search for words, or paste a link: a video, a playlist, a channel, a SoundCloud set or a Bandcamp album.");
@@ -372,7 +372,7 @@ TableOf(["System", "To install it"], [
   ["macOS", "`brew install yt-dlp`"],
   ["Windows", "`winget install yt-dlp.yt-dlp`"],
 ], [3000, 6360]);
-P("The audio is played through ffmpeg, so that needs to be installed too (chapter 4). There's no need to restart the app: search again once they are.");
+P("The app plays the audio itself, so yt-dlp is all that's needed. There's no need to restart the app: search again once it is installed.");
 Note("When a site stops working, update yt-dlp first (`yt-dlp -U`, or your package manager): it is usually fixed within days.");
 H2("Searching and links");
 Bullets([
@@ -404,7 +404,7 @@ P("Two tracks download at a time; the rest wait their turn. A track that's alrea
 H2("What is saved");
 Bullets([
   "A track on a music server is saved exactly as the server keeps it: a FLAC stays FLAC, an MP3 stays MP3.",
-  "A track from YouTube, SoundCloud and the like is saved as yt-dlp's best audio, not converted (usually Opus or AAC), with its title and artist written into the file when ffmpeg is installed.",
+  "A track from YouTube, SoundCloud and the like is saved as yt-dlp's best audio, not converted (usually Opus or AAC), with its title and artist written into the file when `ffmpeg` is installed (the app plays it either way).",
   "Files are named **Artist/Album/01 Artist - Title** (or **Artist/Artist - Title** without an album), so other players and file managers find them too. For a web track with no artist, an \"Artist - Title\" name is split, or the channel is used as the artist.",
   "Radio stations can't be downloaded: a live stream has no end. Files already on your computer don't need to be.",
 ]);
@@ -608,10 +608,10 @@ P("macOS holds back any downloaded app that isn't signed with an Apple developer
 H3("There's no sound.");
 P("Check the volume slider, and the **Output** button: if it names an output, make sure that is the one you are listening to, or choose Default. If the app couldn't open a sound device it says so in the bottom bar; it still runs, but can't play.");
 H3("A FLAC (or M4A, Opus…) file won't play.");
-P("Those formats need ffmpeg. Install it (chapter 4) and play the file again.");
+P("The app plays these by itself. If one still won't, the file may be damaged, or use a rare codec the built-in FFmpeg leaves out: installing `ffmpeg` (`winget install ffmpeg`, `brew install ffmpeg`, or your package manager) lets the app hand those over to it.");
 H3("A station won't play.");
-P("Stations come and go. If it says it couldn't connect, try again later or find another with Search online. AAC, Ogg and HLS stations need ffmpeg.");
-P("If it says the station *sent no audio* or *went quiet*, the station answered but no sound came: it may be overloaded, between programmes, or not streaming to your country. When ffmpeg gives up on a station, its own reason is shown in brackets, such as *Server returned 403 Forbidden* (the station turned the app away).");
+P("Stations come and go. If it says it couldn't connect, try again later or find another with Search online.");
+P("If it says the station *sent no audio* or *went quiet*, the station answered but no sound came: it may be overloaded, between programmes, or not streaming to your country. When the decoder gives up on a station, its own reason is shown in brackets, such as *Server returned 403 Forbidden* (the station turned the app away).");
 H3("Why can't I seek or change the speed on the radio?");
 P("A live station plays as it is sent: there is nothing ahead to skip to, and it can't be played faster than it arrives. A station's songs (chapter 9) can be sought and sped up, because they play as files.");
 H3("Why doesn't Tracks › show on every station?");
@@ -619,7 +619,7 @@ P("Only cliamp's stations publish the songs they play. Radio Browser's stations 
 H3("My server won't sign in.");
 P("Check the address by opening it in a browser on the same computer: it should show the server's own sign-in page. Include the port (Navidrome's is usually 4533, Jellyfin's 8096, Plex's 32400) and `https://` if the server uses it. Jellyfin needs version 10.9 or later. For Plex, copy the token again: it changes when you sign out of Plex everywhere.");
 H3("A track from my server won't play.");
-P("FLAC, M4A, Opus and other formats need ffmpeg, as files on your computer do. MP3, Ogg and WAV always play.");
+P("Every format plays, as files on your computer do. If one track won't, try it again: the server may have been busy. A track the server can't send says why in the bottom bar.");
 H3("The Web tab says it needs yt-dlp.");
 P("Install yt-dlp (chapter 12) and search again. If it is installed but not found, make sure it is on the path; the app also looks in `~/.local/bin`, where pipx puts it.");
 H3("A video won't play, or a search fails.");
@@ -637,7 +637,7 @@ H1("Licence and acknowledgements");
 P("AVAOmarchyAMP is open source under the MIT licence, by Lonnie Watson.");
 Bullets([
   "Inspired by cliamp, by Bjarne Øverli, and by Winamp.",
-  "Built with .NET 10 and Avalonia, with CommunityToolkit.Mvvm; sound through OpenAL Soft (by Silk.NET); MP3 decoded by NLayer and Ogg Vorbis by NVorbis; other formats by FFmpeg when installed. `THIRD-PARTY-NOTICES.md` lists their licences.",
+  "Built with .NET 10 and Avalonia, with CommunityToolkit.Mvvm; sound through OpenAL Soft (by Silk.NET); MP3 decoded by NLayer and Ogg Vorbis by NVorbis; other formats by FFmpeg 9.1 (LGPL), built into the app. `THIRD-PARTY-NOTICES.md` lists their licences.",
   "Radio stations from cliamp (radio.cliamp.stream) and Radio Browser (radio-browser.info). The song lists and station names in the pictures are cliamp's.",
   "Pages from the web are read by yt-dlp (github.com/yt-dlp/yt-dlp), which the app runs when it is installed. The search results in the pictures are made up.",
   "Navidrome, Jellyfin and Plex are their makers' products; the app talks to them through their published APIs (Subsonic's, Jellyfin's and Plex's). The server in the pictures is made up.",

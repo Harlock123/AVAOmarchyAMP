@@ -15,15 +15,18 @@ public sealed class HttpRangeStream : Stream
 
     private readonly HttpClient _http;
     private readonly Uri _url;
+    private readonly IReadOnlyDictionary<string, string>? _headers;
     private readonly Dictionary<long, Task<byte[]>> _blocks = [];
     private readonly object _lock = new();
     private readonly CancellationTokenSource _cancel = new();
     private long _position;
 
-    public HttpRangeStream(HttpClient http, Uri url, long length)
+    /// <param name="headers">Headers the server wants on every request (yt-dlp says which).</param>
+    public HttpRangeStream(HttpClient http, Uri url, long length, IReadOnlyDictionary<string, string>? headers = null)
     {
         _http = http;
         _url = url;
+        _headers = headers;
         Length = length;
     }
 
@@ -88,6 +91,7 @@ public sealed class HttpRangeStream : Stream
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_cancel.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(20));
                 using var request = new HttpRequestMessage(HttpMethod.Get, _url);
+                HttpSource.AddHeaders(request, _headers);
                 request.Headers.Range = new RangeHeaderValue(from, to);
                 using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
                 if (response.StatusCode != System.Net.HttpStatusCode.PartialContent)

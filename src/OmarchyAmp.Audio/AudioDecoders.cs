@@ -15,8 +15,26 @@ public static class AudioDecoders
         ".wav" => new WavDecoder(path),
         ".ogg" or ".oga" => new VorbisDecoder(path),
         ".mp3" => new Mp3Decoder(path),
-        _ => new FfmpegDecoder(path),
+        _ => OpenWithFfmpeg(path),
     };
+
+    /// <summary>
+    /// Any other file: the built-in FFmpeg, which has every format the player lists. A file it can't read
+    /// (a codec left out of the build, inside a familiar extension) still plays through an installed ffmpeg,
+    /// which is how everything but MP3, Ogg and WAV played before the built-in one.
+    /// </summary>
+    private static IAudioDecoder OpenWithFfmpeg(string path)
+    {
+        if (!LibAv.IsAvailable) return new FfmpegDecoder(path);
+        try
+        {
+            return LibAvDecoder.OpenFile(path);
+        }
+        catch (InvalidDataException) when (FfmpegDecoder.Find("ffmpeg") is not null)
+        {
+            return new FfmpegDecoder(path);
+        }
+    }
 }
 
 /// <summary>MP3, decoded in managed code by NLayer.</summary>

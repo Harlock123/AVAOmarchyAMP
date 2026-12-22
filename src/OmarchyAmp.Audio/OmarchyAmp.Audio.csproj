@@ -2,7 +2,8 @@
   <!--
     Playback. OpenAL Soft (via Silk.NET, with native libraries for Windows, Linux and macOS on x64
     and ARM) does the output; NLayer and NVorbis decode MP3 and Ogg Vorbis in managed code, WAV is
-    read directly, and everything else (FLAC, M4A, Opus...) goes through an ffmpeg on the PATH.
+    read directly, and everything else (FLAC, M4A, AAC, Opus, HLS...) goes through the FFmpeg packed in
+    (LibAv: native/ffmpeg builds libavaffmpeg for each platform), or an ffmpeg on the PATH without it.
   -->
   <PropertyGroup>
     <RootNamespace>OmarchyAmp.Audio</RootNamespace>
