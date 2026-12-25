@@ -72,6 +72,33 @@ public class OutputDeviceTests
         }
     }
 
+    /// <summary>
+    /// The output going (unplugged, or after sleep) leaves the player waiting, not racing silently through the track,
+    /// and the window says so, and says where the sound goes when the default takes over from the one picked.
+    /// </summary>
+    [Fact]
+    public void A_lost_output_is_shown_and_so_is_its_replacement()
+    {
+        var player = new StandInPlayer();
+        using var vm = new MainViewModel(player, settingsPath: TempSettings());
+        vm.ChooseOutput("OpenAL Soft on Headphones");
+        vm.Tick(0.016);
+        Assert.Contains("PLAYING", vm.StateText);
+
+        player.OutputLost = true;
+        vm.Tick(0.016);
+        Assert.Contains("NO OUTPUT", vm.StateText);
+
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        player.OutputLost = false;
+        player.SetOutputDevice(null); // what the player does by itself
+        vm.Tick(0.016);
+        Assert.Contains("PLAYING", vm.StateText);
+        Assert.Contains(nameof(vm.OutputText), changed);
+        Assert.Equal("Output: Default", vm.OutputText);
+    }
+
     /// <summary>On a computer with sound: the real list, and a switch there and back. Skipped where there's no output.</summary>
     [Fact]
     public void A_real_device_can_be_listed_and_switched()

@@ -269,7 +269,7 @@ P("On Linux and Windows the **Output** button (bottom right, beside Plugins) say
 Bullets([
   "**Default (the computer's choice)** plays through the output your computer is set to, and follows it when you change it there (in Omarchy's audio mixer, or Windows' sound settings).",
   "The menu is read each time it opens, so headphones plugged in a moment ago are already listed.",
-  "Your choice is remembered. If it isn't plugged in when the player starts, the sound goes to the default for now, and back to your choice the next time it's there.",
+  "Your choice is remembered. If it isn't plugged in when the player starts, the sound goes to the default for now, and back to your choice the next time it's there. If the output goes while a song plays (headphones unplugged, or the computer slept), the sound moves to the default and carries on; with no output at all the player shows NO OUTPUT and waits where it was.",
 ]);
 Note("On macOS there is no Output button: the sound goes wherever System Settings › Sound sends it, so choose the output there.");
 

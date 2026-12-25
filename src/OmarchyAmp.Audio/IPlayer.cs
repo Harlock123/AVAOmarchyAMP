@@ -42,6 +42,9 @@ public interface IPlayer : IDisposable
     /// <summary>True while waiting for enough audio to (re)start: a stream connecting or catching up.</summary>
     bool IsBuffering { get; }
 
+    /// <summary>True while the output has gone and none has taken its place: playing waits where it was.</summary>
+    bool OutputLost => false;
+
     /// <summary>The station's "now playing" text, its name and bit rate, when it sends them.</summary>
     string? StreamTitle { get; }
     string? StationName { get; }

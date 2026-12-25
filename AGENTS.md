@@ -89,6 +89,12 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
 
 ## Rules that keep it working
 
+- **The output can go at any moment** (unplugged, Bluetooth off, sleep, a driver restart; common on Windows).
+  OpenAL then stops the source and calls every queued buffer played at once, for good, and refilling it races silently
+  through the track. So `PumpOnce` asks `LostOutput` (`ALC_CONNECTED`) before recycling buffers: it leaves the
+  queue alone, reopens the picked output or else the default, trying once a second, and plays on from the buffer that
+  was cut off. To see it on Linux, play to a private PipeWire (its own `XDG_RUNTIME_DIR`, a null sink,
+  `ALSOFT_DRIVERS=pulse`) and kill that server.
 - **Audio threading.** `OpenAlPlayer` serialises every AL call under one lock. A background pump
   thread refills buffers every 10 ms. `TrackEnded` fires on that thread, so the view model
   marshals it to the UI thread.

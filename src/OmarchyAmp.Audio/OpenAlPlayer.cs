@@ -56,6 +56,15 @@ public sealed unsafe class OpenAlPlayer : IPlayer
     private readonly delegate* unmanaged[Cdecl]<Device*, byte*, int*, byte> _reopen;
     private string? _outputDevice;
 
+    // Noticing that the output has gone (ALC_EXT_disconnect): unplugged, switched off, the computer slept, the driver
+    // restarted. OpenAL then calls every queued buffer played at once, for good, so a pump that went on refilling
+    // would race silently through the track.
+    private const int AlcConnected = 0x313;
+    private const long ReopenEveryMs = 1000;
+    private readonly delegate* unmanaged[Cdecl]<Device*, int, int, int*, void> _getInteger;
+    private volatile bool _outputLost;
+    private long _nextReopen;
+
     private OpenAlPlayer(AL al, ALContext alc, Device* device, Context* context, string? outputDevice)
     {
         _al = al;
@@ -66,6 +75,8 @@ public sealed unsafe class OpenAlPlayer : IPlayer
         _getString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)alc.GetProcAddress(device, "alcGetString");
         if (alc.IsExtensionPresent(device, "ALC_SOFT_reopen_device"))
             _reopen = (delegate* unmanaged[Cdecl]<Device*, byte*, int*, byte>)alc.GetProcAddress(device, "alcReopenDeviceSOFT");
+        if (alc.IsExtensionPresent(device, "ALC_EXT_disconnect"))
+            _getInteger = (delegate* unmanaged[Cdecl]<Device*, int, int, int*, void>)alc.GetProcAddress(device, "alcGetIntegerv");
         _source = _al.GenSource();
         for (var i = 0; i < BufferCount; i++) _freeBuffers.Enqueue(_buffers[i] = _al.GenBuffer());
         ApplyVolume();
@@ -136,24 +147,24 @@ public sealed unsafe class OpenAlPlayer : IPlayer
     public bool SetOutputDevice(string? name)
     {
         if (!CanChooseOutput || _reopen == null || _disposed) return false;
-        if (name == _outputDevice) return true;
+        if (name == _outputDevice && !_outputLost) return true;
         lock (_lock)
         {
-            var ok = name is null
-                ? _reopen(_device, null, null)
-                : ReopenNamed(name);
+            var ok = Reopen(name);
             if (ok == 0)
             {
                 Trace.WriteLine($"Could not move the sound to \"{name ?? "the default output"}\".");
                 return false;
             }
             _outputDevice = name;
+            if (_outputLost) Recovered();
             return true;
         }
     }
 
-    private byte ReopenNamed(string name)
+    private byte Reopen(string? name)
     {
+        if (name is null) return _reopen(_device, null, null);
         var bytes = System.Text.Encoding.UTF8.GetBytes(name + "\0");
         fixed (byte* p = bytes) return _reopen(_device, p, null);
     }
@@ -517,10 +528,56 @@ public sealed unsafe class OpenAlPlayer : IPlayer
         }
     }
 
+    public bool OutputLost => _outputLost;
+
+    private bool Connected()
+    {
+        if (_getInteger == null) return true; // can't tell
+        var connected = 1;
+        _getInteger(_device, AlcConnected, 1, &connected);
+        return connected != 0;
+    }
+
+    /// <summary>
+    /// Under the lock: true when the output has gone, having tried (at most once a second) to get one back: the one
+    /// picked, else the system's default. The queue must then be left alone until the next tick, whether or not one
+    /// was found; the track waits where it was.
+    /// </summary>
+    private bool LostOutput()
+    {
+        if (Connected()) return false;
+        var now = Environment.TickCount64;
+        if (!_outputLost)
+        {
+            Trace.WriteLine("The audio output has gone; looking for another.");
+            _outputLost = true;
+            _nextReopen = now;
+        }
+        if (now < _nextReopen || _reopen == null) return true;
+        _nextReopen = now + ReopenEveryMs;
+        if (Reopen(_outputDevice) == 0)
+        {
+            if (_outputDevice is null || Reopen(null) == 0) return true;
+            _outputDevice = null;
+        }
+        if (Connected()) Recovered();
+        return true;
+    }
+
+    /// <summary>Under the lock: plays the queue again from its first buffer, the one that was cut off.</summary>
+    private void Recovered()
+    {
+        _outputLost = false;
+        Trace.WriteLine("The audio output is back.");
+        if (State == PlaybackState.Playing) StartIfReady();
+    }
+
     /// <summary>Under the lock: recycles played buffers. True when the track has played out.</summary>
     private bool PumpOnce()
     {
         _al.GetSourceProperty(_source, GetSourceInteger.BuffersProcessed, out var processed);
+        // Asked after counting, since a count from a lost output is wrong (and out of date once another is found).
+        if (LostOutput()) return false;
         var one = new uint[1];
         for (var i = 0; i < processed; i++)
         {

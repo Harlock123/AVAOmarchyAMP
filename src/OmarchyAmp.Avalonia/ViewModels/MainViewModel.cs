@@ -58,6 +58,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Speed = double.IsFinite(settings.Speed) ? Math.Clamp(settings.Speed, TimeStretcher.MinSpeed, TimeStretcher.MaxSpeed) : 1;
         Equalizer = new EqualizerViewModel(player.Equalizer, settings.Equalizer);
         _savedOutput = settings.OutputDevice;
+        _shownOutput = player.OutputDevice;
         _player.Volume = (float)Volume;
         _player.Mono = Mono;
         _player.Speed = Speed;
@@ -134,6 +135,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// then goes to the default), so it's used again once it is.
     /// </summary>
     private string? _savedOutput;
+    private string? _shownOutput;
 
     /// <summary>False on macOS, where System Settings → Sound decides, and when there's no sound.</summary>
     public bool CanChooseOutput => _player.CanChooseOutput;
@@ -676,6 +678,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _formatHint = format;
         _nowPlayingName = name;
         _player.Stop(); // silence the old track while the new one connects
+        _pendingSeek = null; // a drag on the old track isn't meant for this one
+        SetPosition(0);
         _connecting = true;
         TrackTitle = Numbered(name);
         TrackInfo = isUrl ? "Connecting\u2026" : TrackInfo;
@@ -763,6 +767,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (Tracks.ElementAtOrDefault(_playlist.CurrentIndex) is { } item)
                 item.DurationText = track.Duration is { } d ? TimeText.Format(d) : track.IsStream ? "stream" : "";
         }
+        // The seek bar pulls its value down to a shorter track's length by itself. Left at the last track's end, that would
+        // look like the user dragging it to the end of this one, which would then be skipped: so back to the start first.
+        SetPosition(0);
         DurationSeconds = Math.Max(1, _player.Duration?.TotalSeconds ?? 1);
 
         TrackInfo = _player.IsLive
@@ -840,8 +847,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StateText = _connecting ? "\u2026 CONNECTING"
             : state == PlaybackState.Paused ? "\u2016 PAUSED"
             : state == PlaybackState.Stopped ? (StateText.Contains("RECONNECTING") ? StateText : "\u25a0 IDLE")
+            : _player.OutputLost ? "\u25cc NO OUTPUT"
             : _player.IsBuffering ? "\u25cc BUFFERING"
             : _player.IsLive ? "\u25cf LIVE" : "\u25b6 PLAYING";
+        if (_player.OutputDevice != _shownOutput) // the picked output went, and the default took over
+        {
+            _shownOutput = _player.OutputDevice;
+            OnPropertyChanged(nameof(OutputDevice));
+            OnPropertyChanged(nameof(OutputText));
+        }
         // Half a minute of good playback earns a fresh set of reconnect attempts.
         if (state == PlaybackState.Playing && _reconnects > 0 && _player.Position > TimeSpan.FromSeconds(30)) _reconnects = 0;
         if (state != PlaybackState.Stopped)
