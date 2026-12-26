@@ -51,7 +51,9 @@ per system, with everything inside (no .NET to install):
   1×, since a stream can't be played faster than it arrives.
 - **Output device** (Linux and Windows): the **Output** button (bottom right, beside **Plugins**)
   lists the speakers, headphones, HDMI and USB outputs plugged in now, and moves the sound to the
-  one you pick without stopping it. **Default** follows the computer's own choice as it changes.
+  one you pick without stopping it. **Default** is the computer's own choice.
+  On Linux it follows when you change that; on Windows it may stay on the old output until you pick the
+  new one here or restart the player.
   If the output you picked isn't plugged in when the player starts, it plays through the default
   and goes back to yours next time it's there. On macOS the button is hidden: choose the output in
   System Settings → Sound.

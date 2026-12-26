@@ -267,7 +267,7 @@ P("**Mono** (or M) folds the left and right channels together, for one earbud, a
 H2("Output device");
 P("On Linux and Windows the **Output** button (bottom right, beside Plugins) says where the sound goes. Press it for a menu of the outputs plugged in now: speakers, headphones, HDMI to a screen or TV, a USB or Bluetooth device. Pick one and the sound moves there without stopping; the one in use is ticked.");
 Bullets([
-  "**Default (the computer's choice)** plays through the output your computer is set to, and follows it when you change it there (in Omarchy's audio mixer, or Windows' sound settings).",
+  "**Default (the computer's choice)** plays through the output your computer is set to. On Linux it follows when you change that (in Omarchy's audio mixer, say). On Windows, changing it in the sound settings may leave the player on the old output while that is still connected: pick the new one from this menu, or restart the player.",
   "The menu is read each time it opens, so headphones plugged in a moment ago are already listed.",
   "Your choice is remembered. If it isn't plugged in when the player starts, the sound goes to the default for now, and back to your choice the next time it's there. If the output goes while a song plays (headphones unplugged, or the computer slept), the sound moves to the default and carries on; with no output at all the player shows NO OUTPUT and waits where it was.",
 ]);
