@@ -97,11 +97,22 @@ public sealed class SpectrumView : Control
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// The drawings are in pixels, made for the player's 64-pixel strip. A large window magnifies them,
+    /// so segments, cells and sparks grow with it and a full screen costs no more to draw than a small window.
+    /// </summary>
+    public static double ScaleFor(double width, double height) =>
+        Math.Max(1, Math.Min(height / 64, Math.Sqrt(width * height / 96000)));
+
     public override void Render(DrawingContext context)
     {
         var w = Bounds.Width;
         var h = Bounds.Height;
         if (w <= 0 || h <= 0) return;
+        var scale = ScaleFor(w, h);
+        using var scaled = context.PushTransform(Matrix.CreateScale(scale, scale));
+        w /= scale;
+        h /= scale;
         switch (Mode)
         {
             case VisualizerMode.Bars: RenderBars(context, w, h); break;

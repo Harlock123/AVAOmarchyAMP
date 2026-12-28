@@ -67,6 +67,8 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `SpectrumView` (draws bars and scope itself, and the rest through an `ICanvas` adapter, clipped
   to the strip; `VisualizerMode`'s order is the V cycle, so add a new one before `Off`, give it a
   `Describe` line, a `Visualizer.Create` case, and its name in the gallery list in `build.sh`),
+  `VisualizerWindow` (a visualizer popped out; `MainWindow` keeps the list, feeds them its frames and closes them,
+  and `ShutdownMode` is `OnMainWindowClose`; no owner window, or Hyprland floats them; `SpectrumView.ScaleFor` magnifies the drawings in large windows),
   `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `WebViewModel` (the Web tab, reusing `LibraryItem` rows), `Services/RemoteCommands` (carries out the CLI's commands on the view model, on the UI
   thread; `plugins` off it), `Services/PluginBridge` (the player side of plugins' host calls, and the
   view model's changes as plugin events), `PluginsViewModel` and `PluginsDialog` (the Plugins button), `Program` (a command line that is a command goes to `RemoteCli`; files while a player

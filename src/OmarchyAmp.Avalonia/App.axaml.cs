@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using OmarchyAmp.Audio;
@@ -27,6 +28,7 @@ public sealed class App : Application
             vm.ThemeChosen += theme.Use;
             vm.AddPaths(desktop.Args ?? [], autoPlay: true);
             _ = vm.LoadStationsAsync();
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose; // visualizer windows don't keep it running
             desktop.MainWindow = new MainWindow { DataContext = vm, ThemeSource = theme };
             // The control CLI (AVAOmarchyAMP next, status...) talks to this socket.
             var commands = new RemoteCommands(vm);

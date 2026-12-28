@@ -19,11 +19,18 @@ public sealed class RemoteCommands(MainViewModel vm)
     /// <summary>
     /// For <see cref="RemoteServer"/>: runs the request on the UI thread, except the plugins
     /// commands, which run off it (a starting plugin may itself ask the player something).
+    /// <c>quit</c> is here, not in <see cref="Execute"/>, so that plugins can't close the player.
     /// </summary>
     public Task<RemoteResponse> HandleAsync(RemoteRequest request) =>
         request.Command == "plugins"
             ? Task.Run(() => PluginCommand(request.Args))
-            : Dispatcher.UIThread.InvokeAsync(() => Execute(request)).GetTask();
+            : Dispatcher.UIThread.InvokeAsync(() => request.Command == "quit" ? Quit() : Execute(request)).GetTask();
+
+    private RemoteResponse Quit()
+    {
+        DispatcherTimer.RunOnce(vm.Quit, TimeSpan.FromMilliseconds(200)); // once the answer has gone
+        return new RemoteResponse(true, "Goodbye.");
+    }
 
     // ---- plugins ------------------------------------------------------------------------------
 
@@ -203,6 +210,21 @@ public sealed class RemoteCommands(MainViewModel vm)
                 if (args.Count > 0 && args[0].Equals("list", StringComparison.OrdinalIgnoreCase))
                 {
                     items = List(Enum.GetNames<VisualizerMode>().Select(n => n.ToLowerInvariant()));
+                    break;
+                }
+                if (args.Count > 0 && args[0].Equals("popout", StringComparison.OrdinalIgnoreCase))
+                {
+                    var popped = args.Count > 1
+                        ? Enum.Parse<VisualizerMode>(RemoteArgs.Choose(args[1], Enum.GetNames<VisualizerMode>().Where(n => n != nameof(VisualizerMode.Off)).ToList(), "visualizer"))
+                        : vm.VisualizerMode;
+                    if (!vm.PopOutVisualizer(popped)) throw new RemoteException("No more visualizer windows can be opened.");
+                    message = $"Popped out: {(popped == VisualizerMode.Off ? VisualizerMode.Bars : popped).ToString().ToLowerInvariant()}";
+                    break;
+                }
+                if (args.Count > 0 && args[0].Equals("close", StringComparison.OrdinalIgnoreCase))
+                {
+                    vm.CloseVisualizers();
+                    message = "Closed the visualizer windows.";
                     break;
                 }
                 if (args.Count > 0)

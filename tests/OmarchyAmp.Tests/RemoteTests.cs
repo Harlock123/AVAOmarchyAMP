@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using OmarchyAmp.Audio;
+using OmarchyAmp.Avalonia.Controls;
 using OmarchyAmp.Avalonia.Services;
 using OmarchyAmp.Avalonia.ViewModels;
 using OmarchyAmp.Core;
@@ -215,6 +216,15 @@ public sealed class RemoteTests
         Assert.Equal("Visualizer: bars", Run("vis", "next").Message); // round again
         Assert.Equal(12, Run("vis", "list").Items!.Count);
         Assert.Equal("Visualizer: retro", Run("vis", "retro").Message);
+        Assert.False(Run("vis", "popout").Ok); // no window to open it
+        var popped = new List<VisualizerMode>();
+        vm.PopOutRequested += mode => { popped.Add(mode); return popped.Count <= 2; };
+        Assert.Equal("Popped out: retro", Run("vis", "popout").Message); // the current one
+        Assert.Equal("Popped out: flame", Run("vis", "popout", "flame").Message);
+        Assert.False(Run("vis", "popout", "flame").Ok); // full
+        Assert.False(Run("vis", "popout", "off").Ok);
+        Assert.Equal([VisualizerMode.Retro, VisualizerMode.Flame, VisualizerMode.Flame], popped);
+        Assert.False(Run("quit").Ok); // only from the socket: Execute is what plugins reach
         Assert.Contains("Flat", Run("eq", "list").Items!.Select(i => i!.ToString()));
 
         var state = Run("status").State!;

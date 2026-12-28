@@ -15,7 +15,7 @@ public static class RemoteCli
     public static IReadOnlyList<string> Commands { get; } =
     [
         "play", "pause", "toggle", "stop", "next", "prev", "previous", "status", "volume", "seek", "speed",
-        "shuffle", "repeat", "mono", "eq", "theme", "vis", "queue", "open", "clear", "playlist", "download", "plugins",
+        "shuffle", "repeat", "mono", "eq", "theme", "vis", "queue", "open", "clear", "playlist", "download", "plugins", "quit",
     ];
 
     private static readonly string[] HelpWords = ["help", "--help", "-h", "-?", "/?"];
@@ -52,6 +52,8 @@ public static class RemoteCli
           vis [NAME|next|list]  Visualizer: bars, scope, mirror, columns, flame,
                                 matrix, retro, pulse, heartbeat, fireworks,
                                 nightrider or off
+          vis popout [NAME]     Open a visualizer in its own window (up to 8)
+          vis close             Close the visualizer windows
           queue PATH|URL...     Add to the playlist
           open PATH|URL...      Add to the playlist and play the first now
           clear                 Empty the playlist
@@ -64,6 +66,7 @@ public static class RemoteCli
           plugins call ID COMMAND [ARGS]
           plugins set ID KEY VALUE
           plugins reload|logs [ID]|folder
+          quit                  Close the player and its visualizer windows
           help, version
           install-desktop       Linux: add the player to the app launcher, with its
                                 icon (~/.local/share/applications); again after

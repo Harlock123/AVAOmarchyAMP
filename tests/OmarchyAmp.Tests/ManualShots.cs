@@ -102,6 +102,17 @@ public sealed class ManualShots
             }
             vm.VisualizerMode = VisualizerMode.Bars;
 
+            // Two popped out; closing one leaves the other.
+            vm.PopOutVisualizer(VisualizerMode.Flame);
+            vm.PopOutVisualizer(VisualizerMode.Retro);
+            Assert.Equal(2, w.Visualizers.Count);
+            w.Visualizers[0].Close();
+            var popped = Assert.Single(w.Visualizers);
+            Run(w, 1.5);
+            Shot(popped, dir, "popout");
+            vm.CloseVisualizers();
+            Assert.Empty(w.Visualizers);
+
             // The equalizer, on the Rock preset.
             vm.EqualizerVisible = true;
             vm.Equalizer.SelectedPreset = "Rock";

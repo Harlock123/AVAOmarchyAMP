@@ -38,7 +38,8 @@ per system, with everything inside (no .NET to install):
   oscilloscope, and nine more in the spirit of cliamp's: Mirror, Columns, Flame, Matrix, Retro
   (synthwave), Pulse, Heartbeat, Fireworks and Nightrider (K.I.T.T.'s scanner). They're kept in
   sync with what you hear, not with what was decoded. Click it (or press **V**) for the next one,
-  or right-click to choose.
+  or right-click to choose. Press **P** to pop it out into a window of its own, as many as eight at
+  once, each showing a different one; they close with the player.
 - **Equalizer**: 10 bands at Winamp's centres (60 Hz to 16 kHz, ±12 dB), a preamp, 15 presets
   (Rock, Pop, Jazz, Classical, Bass Boost and more) and a live response curve. Edits take effect
   within about a quarter of a second, and a soft clipper keeps big boosts from cracking. Press
@@ -123,6 +124,9 @@ per system, with everything inside (no .NET to install):
 | M | Mono on / off |
 | [ / ] / \\ | Slower / faster / back to 1× |
 | V | Next visualizer (right-click it to choose) |
+| P / Shift+P | Pop the visualizer out into its own window / close all of those |
+| V, F or double-click, Esc in a visualizer window | Next visualizer, full screen, leave full screen or close it |
+| Ctrl+Q | Quit, closing every visualizer window too |
 | T | Next theme |
 | E / Shift+E | Show or hide the equalizer / next EQ preset |
 | Enter, double-click | Play the selected track |
@@ -151,6 +155,8 @@ AVAOmarchyAMP volume 70              # or +5 / -5
 AVAOmarchyAMP seek 1:30              # or +10 / -10 seconds
 AVAOmarchyAMP speed 1.25             # shuffle, repeat and mono take on/off/toggle (repeat: off/all/one/cycle)
 AVAOmarchyAMP eq Rock                # eq list, eq off; theme Nord, theme list; vis scope
+AVAOmarchyAMP vis popout retro       # a visualizer in its own window; vis close closes them all
+AVAOmarchyAMP quit                  # close the player and every visualizer window
 AVAOmarchyAMP open ~/Music/Album     # add and play now; queue adds; clear empties; playlist lists
 AVAOmarchyAMP download 3 4           # save playlist tracks for offline; download all; download folder PATH
 AVAOmarchyAMP status --json          # any command's answer as JSON

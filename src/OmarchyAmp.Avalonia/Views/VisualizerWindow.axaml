@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:OmarchyAmp.Avalonia.Controls"
+        x:Class="OmarchyAmp.Avalonia.Views.VisualizerWindow"
+        Title="AVAOmarchyAMP visualizer"
+        Icon="/Assets/AppIcon.ico"
+        Width="800" Height="450" MinWidth="160" MinHeight="90"
+        Background="{DynamicResource AmpBackground}"
+        Foreground="{DynamicResource AmpForeground}">
+  <!-- The background makes the whole area clickable, not only what's drawn. -->
+  <Border Background="{DynamicResource AmpBackground}" Padding="4"
+          PointerPressed="OnPressed" DoubleTapped="OnDoubleTapped">
+    <c:SpectrumView x:Name="Spectrum" />
+  </Border>
+</Window>

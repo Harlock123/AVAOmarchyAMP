@@ -239,6 +239,15 @@ TableOf(["Visualizer", "What it shows"], [
 ], [1900, 7460]);
 Img("visualizers.png", "The other visualizers, playing the same song.", 6.2);
 P("Every visualizer is drawn from the frames leaving the speakers, a quarter of a second behind the decoder, so they move with the music. They follow the equalizer, speed and mono too: what you see has been through them.");
+H2("Visualizers in their own windows");
+P("Press P, or right-click the visualizer and choose **Pop out in its own window**, for a window you can make as large as you like. **Pop out another** in the same menu opens any of the others, and up to eight can be open at once, each showing its own.");
+Img("popout.png", "Retro in a window of its own.", 5);
+Bullets([
+  "In such a window, V steps to the next visualizer and a right-click lists them. F, F11 or a double-click fills the screen, and Esc leaves full screen, or closes the window.",
+  "The player's other keys work there too: Space, the volume, next and previous.",
+  "Shift+P closes all the visualizer windows. Closing the player closes them as well, and Ctrl+Q does that from any of its windows.",
+  "On Omarchy they tile like any other window, and Super+W on the player closes everything.",
+]);
 
 H1("The equalizer");
 P("Press **EQ** (or E) to show the equalizer under the player.");
@@ -446,6 +455,9 @@ TableOf(["Key", "Action"], [
   ["M", "Mono on or off."],
   ["[ / ] / \\", "Slower, faster, back to 1×."],
   ["V", "The next visualizer (right-click it to choose)."],
+  ["P / Shift+P", "Pop the visualizer out into its own window / close all of those."],
+  ["F or F11, Esc in a visualizer window", "Full screen; leave full screen, or close the window."],
+  ["Ctrl+Q", "Quit, closing the visualizer windows too."],
   ["T", "Next theme."],
   ["E / Shift+E", "Show or hide the equalizer / next preset."],
   ["Enter", "Play the selected track, station or song."],
@@ -509,6 +521,8 @@ TableOf(["Command", "What it does"], [
   ["`eq Rock`, `eq off`, `eq list`", "Choose an equalizer preset, switch it off or on, or list the presets."],
   ["`theme Nord`, `theme next`, `theme list`", "Choose a theme, or list them."],
   ["`vis NAME`, `vis next`, `vis list`", "The visualizer: `bars`, `scope`, `mirror`, `columns`, `flame`, `matrix`, `retro`, `pulse`, `heartbeat`, `fireworks`, `nightrider` or `off`."],
+  ["`vis popout [NAME]`, `vis close`", "Open a visualizer in its own window, or close all of those."],
+  ["`quit`", "Close the player and its visualizer windows."],
   ["`queue PATHS…`, `open PATHS…`", "Add files, folders or addresses to the playlist; `open` also plays the first now."],
   ["`clear`, `playlist`", "Empty the playlist, or list it with the playing track (and downloaded ones) marked."],
   ["`download [N…]`, `download all`", "Download the playlist's tracks N…, all of them, or with nothing the playing one (chapter 13)."],

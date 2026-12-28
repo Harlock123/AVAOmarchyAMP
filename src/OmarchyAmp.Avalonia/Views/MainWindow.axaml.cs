@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
+using OmarchyAmp.Avalonia.Controls;
 using OmarchyAmp.Avalonia.Services;
 using OmarchyAmp.Avalonia.ViewModels;
 using OmarchyAmp.Core;
@@ -38,6 +39,9 @@ public sealed partial class MainWindow : Window
         {
             if (Vm is not { } vm) return;
             vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.SelectedTab)) FitLayout(); };
+            vm.PopOutRequested += PopOut;
+            vm.CloseVisualizersRequested += CloseVisualizers;
+            vm.QuitRequested += Close;
             vm.Library.AddServerRequested += OnAddServer;
             vm.Library.ChooseDownloadsFolderRequested += ChooseDownloadsFolder;
         };
@@ -133,8 +137,38 @@ public sealed partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _frameTimer.Stop();
+        CloseVisualizers(); // they go with the player
         if (ThemeSource is { } theme) theme.Changed -= Spectrum.SetPalette;
         base.OnClosed(e);
+    }
+
+    // ---- Visualizers in windows of their own ----
+
+    /// <summary>Plenty, and a stop for a held-down P.</summary>
+    public const int MaxVisualizers = 8;
+
+    private readonly List<VisualizerWindow> _visualizers = [];
+
+    public IReadOnlyList<VisualizerWindow> Visualizers => _visualizers;
+
+    /// <summary>Opens a visualizer in its own window (bars, if the mode is Off).</summary>
+    public bool PopOut(VisualizerMode mode)
+    {
+        if (_visualizers.Count >= MaxVisualizers)
+        {
+            if (Vm is { } vm) vm.Status = $"{MaxVisualizers} visualizer windows are open, which is the most there can be.";
+            return false;
+        }
+        var window = new VisualizerWindow(this, ThemeSource, mode == VisualizerMode.Off ? VisualizerMode.Bars : mode);
+        _visualizers.Add(window);
+        window.Closed += (_, _) => _visualizers.Remove(window);
+        window.Show(); // not Show(this): an owned window floats over the player instead of tiling
+        return true;
+    }
+
+    public void CloseVisualizers()
+    {
+        foreach (var window in _visualizers.ToList()) window.Close();
     }
 
     private void OnFrame()
@@ -145,16 +179,26 @@ public sealed partial class MainWindow : Window
         _lastFrame = now;
         vm.Tick(elapsed);
         Spectrum.SetFrame(vm.Analyzer.Levels, vm.Analyzer.Peaks, vm.Wave);
+        foreach (var window in _visualizers) window.SetFrame(vm.Analyzer.Levels, vm.Analyzer.Peaks, vm.Wave);
     }
 
     // Keys follow Winamp (Z X C V B) and cliamp (space, arrows, s, r).
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        HandleShortcut(e);
+    }
+
+    internal static bool IsCtrl(KeyEventArgs e) => e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+
+    /// <summary>The player's keys, pressed here or in a visualizer's window.</summary>
+    internal void HandleShortcut(KeyEventArgs e)
+    {
         if (e.Handled || Vm is not { } vm) return;
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta);
+        var ctrl = IsCtrl(e);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (ctrl && e.Key == Key.L) { OpenUrlBox(); e.Handled = true; return; }
+        if (ctrl && e.Key == Key.Q) { e.Handled = true; Close(); return; }
         // Typing in a text box (the station filter, a URL) mustn't trigger the single-key shortcuts.
         if ((e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not null && !ctrl) return;
         e.Handled = true;
@@ -167,6 +211,8 @@ public sealed partial class MainWindow : Window
             case Key.C: vm.PauseCommand.Execute(null); break;
             case Key.V when shift: vm.StopCommand.Execute(null); break;
             case Key.V: vm.CycleVisualizerCommand.Execute(null); break;
+            case Key.P when shift: CloseVisualizers(); break;
+            case Key.P when !ctrl: PopOut(vm.VisualizerMode); break;
             case Key.T: NextTheme(); break;
             case Key.B: vm.NextCommand.Execute(null); break;
             case Key.S: vm.ToggleShuffleCommand.Execute(null); break;
@@ -325,24 +371,27 @@ public sealed partial class MainWindow : Window
             vm.CycleVisualizerCommand.Execute(null);
             return;
         }
-        // Right-click: every visualizer, the current one ticked.
+        // Right-click: every visualizer, the current one ticked, and windows of their own.
         e.Handled = true;
-        var menu = new ContextMenu
-        {
-            ItemsSource = Enum.GetValues<OmarchyAmp.Avalonia.Controls.VisualizerMode>().Select(mode =>
-            {
-                var item = new MenuItem
-                {
-                    Header = $"{mode}  \u00b7  {OmarchyAmp.Avalonia.Controls.VisualizerModes.Describe(mode)}",
-                    ToggleType = MenuItemToggleType.Radio,
-                    IsChecked = mode == vm.VisualizerMode,
-                };
-                item.Click += (_, _) => vm.ChooseVisualizer(mode);
-                return item;
-            }).ToList(),
-        };
+        var menu = new ContextMenu();
+        foreach (var item in ModeItems(vm.VisualizerMode, vm.ChooseVisualizer, withOff: true)) menu.Items.Add(item);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem { Header = "Pop out in its own window  (P)", Command = new RelayCommand(() => PopOut(vm.VisualizerMode)) });
+        menu.Items.Add(new MenuItem { Header = "Pop out another", ItemsSource = ModeItems(null, mode => PopOut(mode), withOff: false) });
+        if (_visualizers.Count > 0)
+            menu.Items.Add(new MenuItem { Header = "Close every visualizer window  (Shift+P)", Command = new RelayCommand(CloseVisualizers) });
         menu.Open(anchor);
     }
+
+    /// <summary>A menu item for each visualizer; with a <paramref name="current"/> one, that is ticked.</summary>
+    internal static List<MenuItem> ModeItems(VisualizerMode? current, Action<VisualizerMode> choose, bool withOff) =>
+        Enum.GetValues<VisualizerMode>().Where(mode => withOff || mode != VisualizerMode.Off).Select(mode => new MenuItem
+        {
+            Header = $"{mode}  \u00b7  {VisualizerModes.Describe(mode)}",
+            ToggleType = current is null ? MenuItemToggleType.None : MenuItemToggleType.Radio,
+            IsChecked = mode == current,
+            Command = new RelayCommand(() => choose(mode)),
+        }).ToList();
 
     private async void OnOpenFiles(object? sender, RoutedEventArgs e)
     {

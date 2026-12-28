@@ -641,6 +641,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Status = $"Visualizer: {mode} \u2014 {VisualizerModes.Describe(mode)}";
     }
 
+    /// <summary>For the control CLI: the window opens and closes visualizer windows, and quits.</summary>
+    public event Func<VisualizerMode, bool>? PopOutRequested;
+    public event Action? CloseVisualizersRequested;
+    public event Action? QuitRequested;
+
+    /// <summary>False when there are already as many as there can be.</summary>
+    public bool PopOutVisualizer(VisualizerMode mode) => PopOutRequested?.Invoke(mode) ?? false;
+    public void CloseVisualizers() => CloseVisualizersRequested?.Invoke();
+    public void Quit() => QuitRequested?.Invoke();
+
     [RelayCommand]
     private void ToggleTimeMode() => ShowRemaining = !ShowRemaining;
 

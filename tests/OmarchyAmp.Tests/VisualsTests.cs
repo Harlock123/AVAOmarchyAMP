@@ -154,4 +154,12 @@ public class VisualsTests
         Assert.All(seen, m => Assert.False(string.IsNullOrWhiteSpace(VisualizerModes.Describe(m))));
         Assert.All(seen.Except([VisualizerMode.Bars, VisualizerMode.Scope, VisualizerMode.Off]), m => Assert.NotNull(Visualizer.Create(m.ToString())));
     }
+
+    [Theory]
+    [InlineData(400, 64, 1)] // the player's strip, as ever
+    [InlineData(1800, 64, 1)]
+    [InlineData(1920, 1080, 4.65)]
+    [InlineData(3840, 2160, 9.3)]
+    public void Large_windows_magnify_the_drawing(double width, double height, double scale) =>
+        Assert.Equal(scale, SpectrumView.ScaleFor(width, height), 0.01);
 }
