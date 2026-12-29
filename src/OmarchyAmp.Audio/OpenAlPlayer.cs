@@ -339,6 +339,17 @@ public sealed unsafe class OpenAlPlayer : IPlayer
         return _tap.Read(frame, destination);
     }
 
+    public int ReadVisualizerSamples(Span<float> left, Span<float> right)
+    {
+        long frame;
+        lock (_lock)
+        {
+            if (State != PlaybackState.Playing) { left.Clear(); right.Clear(); return 0; }
+            frame = PlayingOutFrame();
+        }
+        return _tap.Read(frame, left, right);
+    }
+
     /// <summary>Under the lock: the source frame the listener hears now (for the clock).</summary>
     private long PlayingFrame()
     {

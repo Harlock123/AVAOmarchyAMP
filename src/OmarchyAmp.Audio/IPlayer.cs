@@ -63,6 +63,14 @@ public interface IPlayer : IDisposable
     /// <summary>The mono samples that are reaching the speakers right now (newest last); returns how many are real.</summary>
     int ReadVisualizerSamples(Span<float> destination);
 
+    /// <summary>The same moment's left and right channels, for the VU meters; alike in a player that only has mono.</summary>
+    int ReadVisualizerSamples(Span<float> left, Span<float> right)
+    {
+        var real = ReadVisualizerSamples(left);
+        left.CopyTo(right);
+        return real;
+    }
+
     /// <summary>The track played to its end.</summary>
     event Action? TrackEnded;
 

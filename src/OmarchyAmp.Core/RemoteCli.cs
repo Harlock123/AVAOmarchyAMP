@@ -51,7 +51,9 @@ public static class RemoteCli
           theme [NAME|next|list]
           vis [NAME|next|list]  Visualizer: bars, scope, mirror, columns, flame,
                                 matrix, retro, pulse, heartbeat, fireworks,
-                                nightrider or off
+                                nightrider, starfield, spectrogram, terrain,
+                                tunnel, meters, kaleidoscope, plasma, lava,
+                                skyline, particles, rain, invaders or off
           vis popout [NAME]     Open a visualizer in its own window (up to 8)
           vis close             Close the visualizer windows
           queue PATH|URL...     Add to the playlist

@@ -24,7 +24,7 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `SpectrumAnalyzer` (log bands, bar and peak motion), `Visuals` (the visualizers other
   than bars and scope, drawing on an `ICanvas` in theme `Ink`s so they're testable: Mirror, Columns,
   Flame, Matrix, Retro, Pulse, Heartbeat, Fireworks, and Nightrider on `Nightrider`'s grid, after
-  HANCORE's cliamp plugin, MIT, credited in the notices; `BeatDetector` for the beat-driven ones), `Equalizer` (10 peaking biquads,
+  HANCORE's cliamp plugin, MIT, credited in the notices; `BeatDetector` for the beat-driven ones; `MoreVisuals.cs` has 1.2's twelve on `SceneVisual`, which skips tiny sizes and has `Path` for lines that leave the frame, and `VisualFrame.Left`/`Right` are each speaker's RMS, for `MetersVisual`), `Equalizer` (10 peaking biquads,
   preamp, soft clip, and the response maths for the curve), `EqualizerPreset`, `TimeStretcher` (WSOLA speed change with pitch kept), `AppSettings` (JSON),
   `RadioStation` (cliamp's stations and the Omarchy anthem), `RadioDirectory` (cliamp's live list,
   each station's `/tracks` song list as `StationTrack`s, and Radio Browser search), the music servers
@@ -66,7 +66,7 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   (CommunityToolkit.Mvvm), `MainWindow` (keys, drag and drop, pickers, the 60 fps frame timer),
   `SpectrumView` (draws bars and scope itself, and the rest through an `ICanvas` adapter, clipped
   to the strip; `VisualizerMode`'s order is the V cycle, so add a new one before `Off`, give it a
-  `Describe` line, a `Visualizer.Create` case, and its name in the gallery list in `build.sh`),
+  `Describe` line, a `Visualizer.Create` case, and its name in the gallery lists in `build.sh`),
   `VisualizerWindow` (a visualizer popped out; `MainWindow` keeps the list, feeds them its frames and closes them,
   and `ShutdownMode` is `OnMainWindowClose`; no owner window, or Hyprland floats them; `SpectrumView.ScaleFor` magnifies the drawings in large windows),
   `EqualizerViewModel` and `EqCurveView` (the EQ panel), `RadioViewModel` (the Radio tab), `LibraryViewModel` and `ServerDialog` (the Library tab and its sign-in), `WebViewModel` (the Web tab, reusing `LibraryItem` rows), `Services/RemoteCommands` (carries out the CLI's commands on the view model, on the UI

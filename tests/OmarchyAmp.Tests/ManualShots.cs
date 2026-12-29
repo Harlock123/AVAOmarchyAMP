@@ -97,8 +97,21 @@ public sealed class ManualShots
             foreach (var mode in Enum.GetValues<VisualizerMode>().Except([VisualizerMode.Bars, VisualizerMode.Scope, VisualizerMode.Off]))
             {
                 vm.VisualizerMode = mode;
-                Run(w, 1.5);
-                Shot(w, dir, "vis-" + mode.ToString().ToLowerInvariant());
+                vm.PopOutVisualizer(mode); // and as large as a window, for the second gallery
+                Run(w, mode is VisualizerMode.Spectrogram or VisualizerMode.Terrain ? 4 : 1.5);
+                var strip = "vis-" + mode.ToString().ToLowerInvariant();
+                Shot(w, dir, strip);
+                // The sky is empty between bursts: keep the fullest (largest) of a few pictures.
+                for (var i = 0; mode == VisualizerMode.Fireworks && i < 10; i++)
+                {
+                    Run(w, 0.3);
+                    Shot(w, dir, "try");
+                    var (kept, tried) = (Path.Combine(dir, strip + ".png"), Path.Combine(dir, "try.png"));
+                    if (new FileInfo(tried).Length > new FileInfo(kept).Length) File.Copy(tried, kept, overwrite: true);
+                    File.Delete(tried);
+                }
+                Shot(w.Visualizers[0], dir, "pop-" + mode.ToString().ToLowerInvariant());
+                vm.CloseVisualizers();
             }
             vm.VisualizerMode = VisualizerMode.Bars;
 
@@ -440,6 +453,16 @@ public sealed class ManualShots
                 for (var c = 0; c < d.Channels; c++) sum += frames[i * d.Channels + c];
                 destination[i] = sum / d.Channels;
             }
+            return got;
+        }
+
+        public int ReadVisualizerSamples(Span<float> left, Span<float> right)
+        {
+            if (_decoder is not { TotalFrames: { } total } d || State != PlaybackState.Playing) { left.Clear(); right.Clear(); return 0; }
+            d.Seek((long)(Position.TotalSeconds * d.SampleRate) % (total - left.Length));
+            var frames = new float[left.Length * d.Channels];
+            var got = d.Read(frames) / d.Channels;
+            for (var i = 0; i < got; i++) (left[i], right[i]) = (frames[i * d.Channels], frames[i * d.Channels + d.Channels - 1]);
             return got;
         }
 

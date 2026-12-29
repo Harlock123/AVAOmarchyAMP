@@ -178,8 +178,8 @@ public sealed partial class MainWindow : Window
         var elapsed = (now - _lastFrame).TotalSeconds;
         _lastFrame = now;
         vm.Tick(elapsed);
-        Spectrum.SetFrame(vm.Analyzer.Levels, vm.Analyzer.Peaks, vm.Wave);
-        foreach (var window in _visualizers) window.SetFrame(vm.Analyzer.Levels, vm.Analyzer.Peaks, vm.Wave);
+        Spectrum.SetFrame(vm.Analyzer.Levels, vm.Analyzer.Peaks, vm.Wave, vm.Loudness);
+        foreach (var window in _visualizers) window.SetFrame(vm.Analyzer.Levels, vm.Analyzer.Peaks, vm.Wave, vm.Loudness);
     }
 
     // Keys follow Winamp (Z X C V B) and cliamp (space, arrows, s, r).

@@ -212,9 +212,11 @@ public sealed class RemoteTests
         Assert.Equal("Visualizer: scope", Run("vis", "next").Message);
         Assert.Equal("Visualizer: mirror", Run("vis", "next").Message);
         Assert.Equal("Visualizer: nightrider", Run("vis", "Nightrider").Message);
+        Assert.Equal("Visualizer: starfield", Run("vis", "next").Message);
+        Assert.Equal("Visualizer: invaders", Run("vis", "invaders").Message);
         Assert.Equal("Visualizer: off", Run("vis", "next").Message);
         Assert.Equal("Visualizer: bars", Run("vis", "next").Message); // round again
-        Assert.Equal(12, Run("vis", "list").Items!.Count);
+        Assert.Equal(24, Run("vis", "list").Items!.Count);
         Assert.Equal("Visualizer: retro", Run("vis", "retro").Message);
         Assert.False(Run("vis", "popout").Ok); // no window to open it
         var popped = new List<VisualizerMode>();

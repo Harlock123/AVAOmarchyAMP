@@ -51,4 +51,20 @@ public class AudioTests
         Assert.Equal(2, tap.Read(2, dest));
         Assert.Equal([0f, 0f, 0f, 1f], dest);
     }
+
+    [Fact]
+    public void The_tap_keeps_left_and_right_apart_for_the_meters()
+    {
+        var tap = new SampleTap(1024);
+        float[] left = new float[2], right = new float[2];
+        tap.Write([1, 10, 2, 20, 3, 30], 2);
+        Assert.Equal(2, tap.Read(3, left, right));
+        Assert.Equal([2f, 3f], left);
+        Assert.Equal([20f, 30f], right);
+
+        tap.Write([5, 6], 1); // mono: both the same
+        Assert.Equal(2, tap.Read(5, left, right));
+        Assert.Equal([5f, 6f], left);
+        Assert.Equal(left, right);
+    }
 }

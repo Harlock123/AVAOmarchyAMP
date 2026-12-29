@@ -37,7 +37,8 @@ public sealed partial class VisualizerWindow : Window
         }
     }
 
-    public void SetFrame(float[] levels, float[] peaks, float[] wave) => Spectrum.SetFrame(levels, peaks, wave);
+    public void SetFrame(float[] levels, float[] peaks, float[] wave, (double Left, double Right) loudness) =>
+        Spectrum.SetFrame(levels, peaks, wave, loudness);
 
     protected override void OnClosed(EventArgs e)
     {

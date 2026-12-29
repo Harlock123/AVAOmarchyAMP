@@ -20,6 +20,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly IPlayer _player;
     private readonly Playlist _playlist = new();
     private readonly float[] _samples = new float[SpectrumAnalyzer.FftSize];
+    private readonly float[] _left = new float[1024], _right = new float[1024]; // 23 ms
     private readonly float[] _wave = new float[ScopePoints];
     private SpectrumAnalyzer _analyzer = new();
     private readonly string? _settingsPath;
@@ -95,6 +96,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public Task LoadStationsAsync() => Radio.RefreshCliampAsync();
     public SpectrumAnalyzer Analyzer => _analyzer;
     public float[] Wave => _wave;
+
+    /// <summary>How loud the left and right speakers are now (RMS, 1 = full scale).</summary>
+    public (double Left, double Right) Loudness { get; private set; }
 
     [ObservableProperty] public partial string TrackTitle { get; set; } = "AVAOmarchyAMP";
     [ObservableProperty] public partial string TrackInfo { get; set; } = "Drop music here, or press Ctrl+O";
@@ -634,7 +638,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void CycleVisualizer() => ChooseVisualizer(VisualizerModes.Next(VisualizerMode));
 
-    /// <summary>Switches the visualizer and says which it is now (there are a dozen to step through).</summary>
+    /// <summary>Switches the visualizer and says which it is now (there are two dozen to step through).</summary>
     public void ChooseVisualizer(VisualizerMode mode)
     {
         VisualizerMode = mode;
@@ -881,6 +885,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         // The scope shows the newest stretch of the same samples.
         var span = _samples.AsSpan(_samples.Length - ScopePoints * 2);
         for (var i = 0; i < ScopePoints; i++) _wave[i] = real > 0 ? span[i * 2] : _wave[i] * 0.8f;
+        Loudness = _player.ReadVisualizerSamples(_left, _right) > 0 ? (Rms(_left), Rms(_right)) : (0, 0);
+    }
+
+    private static double Rms(float[] samples)
+    {
+        double sum = 0;
+        foreach (var s in samples) sum += s * s;
+        return Math.Sqrt(sum / samples.Length);
     }
 
     private void SetPosition(double seconds)

@@ -35,8 +35,10 @@ per system, with everything inside (no .NET to install):
   Opus, WMA and AIFF by the FFmpeg built into the program, so nothing needs installing. A file in a
   rarer codec it leaves out still plays through an installed `ffmpeg`.
 - **Visualizers**: a 32-band spectrum analyzer with LED segments and falling peak caps, an
-  oscilloscope, and nine more in the spirit of cliamp's: Mirror, Columns, Flame, Matrix, Retro
-  (synthwave), Pulse, Heartbeat, Fireworks and Nightrider (K.I.T.T.'s scanner). They're kept in
+  oscilloscope, nine more in the spirit of cliamp's (Mirror, Columns, Flame, Matrix, Retro
+  (synthwave), Pulse, Heartbeat, Fireworks and Nightrider, K.I.T.T.'s scanner), and twelve that shine
+  in a large window: Starfield, Spectrogram, Terrain, Tunnel, stereo VU Meters, Kaleidoscope, Plasma,
+  Lava, Skyline, Particles, Rain and Invaders. They're kept in
   sync with what you hear, not with what was decoded. Click it (or press **V**) for the next one,
   or right-click to choose. Press **P** to pop it out into a window of its own, as many as eight at
   once, each showing a different one; they close with the player.

@@ -1,4 +1,5 @@
 using OmarchyAmp.Avalonia.Controls;
+using OmarchyAmp.Core;
 using OmarchyAmp.Core.Visuals;
 
 namespace OmarchyAmp.Tests;
@@ -132,6 +133,34 @@ public class VisualsTests
         Assert.DoesNotContain(Enumerable.Range(0, 300), _ => quiet.Update(Silence()));
     }
 
+    /// <summary>Real sound through the analyzer: a kick at 112 a minute over a bass note that never stops.</summary>
+    [Theory]
+    [InlineData(0, 0.6, 14)]
+    [InlineData(0.22, 0.6, 14)]
+    [InlineData(0.4, 0.6, 14)] // was 0: the bass alone kept the average too high
+    [InlineData(0.4, 0, 0)] // no kick, no beat
+    public void Beats_are_found_over_a_steady_bass(double bass, double kick, int expected)
+    {
+        const double beat = 60 / 112.0;
+        var analyzer = new SpectrumAnalyzer();
+        var beats = new BeatDetector();
+        var samples = new float[SpectrumAnalyzer.FftSize];
+        var found = 0;
+        for (var frame = 3; frame < (1 + 14 * beat) * 60; frame++)
+        {
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = frame / 60.0 + (double)(i - samples.Length) / 44100;
+                var into = (t + beat) % beat;
+                samples[i] = (float)(bass * Math.Sin(2 * Math.PI * 110 * t)
+                                     + kick * Math.Sin(2 * Math.PI * (50 + 120 * Math.Exp(-into * 30)) * into) * Math.Exp(-into * 9));
+            }
+            analyzer.Update(samples, 1 / 60.0);
+            if (beats.Update(new VisualFrame(analyzer.Levels, analyzer.Peaks, samples, 1 / 60.0, W, H)) && frame > 60) found++;
+        }
+        Assert.InRange(found, expected == 0 ? 0 : expected - 1, expected == 0 ? 0 : expected + 1);
+    }
+
     [Fact]
     public void The_heart_monitor_beats_with_the_music_and_flatlines_in_silence()
     {
@@ -162,4 +191,35 @@ public class VisualsTests
     [InlineData(3840, 2160, 9.3)]
     public void Large_windows_magnify_the_drawing(double width, double height, double scale) =>
         Assert.Equal(scale, SpectrumView.ScaleFor(width, height), 0.01);
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void Every_visualizer_draws_a_full_screen_without_too_many_marks(string name)
+    {
+        // A full screen, as SpectrumView magnifies it, and a tall tile.
+        foreach (var (w, h) in new[] { (413.0, 232.0), (255.0, 376.0) })
+        {
+            var visual = Make(name);
+            var most = 0;
+            for (var frame = 0; frame < 240; frame++)
+            {
+                var canvas = new RecordingCanvas(w, h);
+                visual.Draw(canvas, Music(frame) with { Width = w, Height = h, Left = 0.3, Right = 0.2 });
+                // Retro's sun and Pulse's spokes reach past the edges of these shapes; the control clips them.
+                if (name is not ("Retro" or "Pulse")) Assert.Empty(canvas.Outside);
+                Assert.DoesNotContain(canvas.Outside, o => o.Contains("not finite"));
+                most = Math.Max(most, canvas.Marks);
+            }
+            Assert.True(most is > 0 and < 8000, $"{name} drew {most} marks at {w} x {h}");
+        }
+    }
+
+    [Fact]
+    public void A_meter_reads_like_a_real_one()
+    {
+        Assert.Equal(1, MetersVisual.Deflection(Math.Pow(10, -9 / 20.0)), 3); // +3 VU, the end of the scale
+        Assert.Equal(0.708, MetersVisual.Deflection(Math.Pow(10, -12 / 20.0)), 3); // 0 VU
+        Assert.Equal(0, MetersVisual.Deflection(0), 3);
+        Assert.True(MetersVisual.Deflection(1) < 1.1); // full scale rests on the pin
+    }
 }

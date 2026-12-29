@@ -8,7 +8,11 @@ using OmarchyAmp.Core.Visuals;
 namespace OmarchyAmp.Avalonia.Controls;
 
 /// <summary>The visualizers, in the order V steps through them.</summary>
-public enum VisualizerMode { Bars, Scope, Mirror, Columns, Flame, Matrix, Retro, Pulse, Heartbeat, Fireworks, Nightrider, Off }
+public enum VisualizerMode
+{
+    Bars, Scope, Mirror, Columns, Flame, Matrix, Retro, Pulse, Heartbeat, Fireworks, Nightrider,
+    Starfield, Spectrogram, Terrain, Tunnel, Meters, Kaleidoscope, Plasma, Lava, Skyline, Particles, Rain, Invaders, Off,
+}
 
 public static class VisualizerModes
 {
@@ -33,6 +37,18 @@ public static class VisualizerModes
         VisualizerMode.Heartbeat => "A heart monitor beating with the music",
         VisualizerMode.Fireworks => "A burst on every beat",
         VisualizerMode.Nightrider => "K.I.T.T.'s scanner, sweeping while it waits",
+        VisualizerMode.Starfield => "Flying through stars, to warp on the beat",
+        VisualizerMode.Spectrogram => "The last few seconds as a heat map",
+        VisualizerMode.Terrain => "The spectrum as hills rolling towards you",
+        VisualizerMode.Tunnel => "Rings in the shape of the sound, rushing past",
+        VisualizerMode.Meters => "Two analogue VU meters, left and right",
+        VisualizerMode.Kaleidoscope => "Turning flowers of the spectrum and the waveform",
+        VisualizerMode.Plasma => "Slow waves of colour, swelling with the bass",
+        VisualizerMode.Lava => "A lava lamp, warmed by the bass",
+        VisualizerMode.Skyline => "A city's windows, lit by the spectrum",
+        VisualizerMode.Particles => "A swirling cloud, blown outwards by the bass",
+        VisualizerMode.Rain => "Rain on water, heavier when it's loud",
+        VisualizerMode.Invaders => "Pixel aliens marching to the beat",
         _ => "No visualizer",
     };
 }
@@ -50,6 +66,7 @@ public sealed class SpectrumView : Control
     private float[] _levels = [];
     private float[] _peaks = [];
     private float[] _wave = [];
+    private (double Left, double Right) _loudness;
     private Color _low = Colors.LimeGreen, _mid = Colors.Yellow, _high = Colors.Red;
     private IBrush[] _segmentBrushes = [];
     private IBrush _peakBrush = Brushes.White;
@@ -89,8 +106,9 @@ public sealed class SpectrumView : Control
         InvalidateVisual();
     }
 
-    public void SetFrame(float[] levels, float[] peaks, float[] wave)
+    public void SetFrame(float[] levels, float[] peaks, float[] wave, (double Left, double Right) loudness)
     {
+        _loudness = loudness;
         _levels = levels;
         _peaks = peaks;
         _wave = wave;
@@ -137,7 +155,7 @@ public sealed class SpectrumView : Control
             _visuals[Mode] = visual = made;
         }
         _canvas.Begin(context, _inks);
-        visual.Draw(_canvas, new VisualFrame(_levels, _peaks, _wave, elapsed, w, h));
+        visual.Draw(_canvas, new VisualFrame(_levels, _peaks, _wave, elapsed, w, h) { Left = _loudness.Left, Right = _loudness.Right });
     }
 
     /// <summary>The visuals' canvas on an Avalonia drawing context, with brushes and pens kept by colour and alpha.</summary>

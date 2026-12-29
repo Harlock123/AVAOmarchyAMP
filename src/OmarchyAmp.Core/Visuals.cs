@@ -20,14 +20,21 @@ public interface ICanvas
 public readonly record struct VisualFrame(float[] Levels, float[] Peaks, float[] Wave, double Elapsed, double Width, double Height)
 {
     /// <summary>The spectrum at a fraction of the way from bass (0) to treble (1), between bands.</summary>
-    public double LevelAt(double t)
+    public double LevelAt(double t) => Sample(Levels, t);
+
+    /// <summary><see cref="LevelAt"/> for any row of bands (an earlier frame's, say).</summary>
+    public static double Sample(float[] levels, double t)
     {
-        if (Levels.Length == 0) return 0;
-        var at = Math.Clamp(t, 0, 1) * (Levels.Length - 1);
+        if (levels.Length == 0) return 0;
+        var at = Math.Clamp(t, 0, 1) * (levels.Length - 1);
         var i = (int)at;
-        var next = Math.Min(i + 1, Levels.Length - 1);
-        return Math.Clamp(Levels[i] + (Levels[next] - Levels[i]) * (at - i), 0, 1);
+        var next = Math.Min(i + 1, levels.Length - 1);
+        return Math.Clamp(levels[i] + (levels[next] - levels[i]) * (at - i), 0, 1);
     }
+
+    /// <summary>How loud each speaker is now: RMS, where 1 is full scale.</summary>
+    public double Left { get; init; }
+    public double Right { get; init; }
 
     /// <summary>The bass: the mean of the lowest eighth of the bands.</summary>
     public double Bass => Mean(0, Math.Max(1, Levels.Length / 8));
@@ -68,15 +75,32 @@ public abstract class Visualizer
         "heartbeat" => new HeartbeatVisual(),
         "fireworks" => new FireworksVisual(),
         "nightrider" => new NightriderVisual(),
+        "starfield" => new StarfieldVisual(),
+        "spectrogram" => new SpectrogramVisual(),
+        "terrain" => new TerrainVisual(),
+        "tunnel" => new TunnelVisual(),
+        "meters" => new MetersVisual(),
+        "kaleidoscope" => new KaleidoscopeVisual(),
+        "plasma" => new PlasmaVisual(),
+        "lava" => new LavaVisual(),
+        "skyline" => new SkylineVisual(),
+        "particles" => new ParticlesVisual(),
+        "rain" => new RainVisual(),
+        "invaders" => new InvadersVisual(),
         _ => null,
     };
 }
 
-/// <summary>Finds the beat: the bass jumping well above its recent average.</summary>
+/// <summary>
+/// Finds the beat: the bass jumping well above its recent average or, over a steady bass line (levels
+/// are in decibels, so a kick on top of one adds little), into the top of its own recent range.
+/// </summary>
 public sealed class BeatDetector
 {
     private double _average = -1;
     private double _since = 10;
+    private double _low, _high; // the recent range
+    private bool _armed = true; // the bass has dropped back since the last jump
 
     /// <summary>How hard the last beat hit (0 to 1).</summary>
     public double Strength { get; private set; }
@@ -88,14 +112,20 @@ public sealed class BeatDetector
         _since += dt;
         if (_average < 0)
         {
-            _average = bass; // the first frame sets the level, so the start of a song isn't all beats
+            _average = _low = _high = bass; // the first frame sets the level, so the start of a song isn't all beats
             return false;
         }
-        var beat = bass > 0.12 && bass > _average * 1.3 + 0.03 && _since > 0.22;
+        _low = Math.Min(bass, _low + (_average - _low) * dt * 0.4);
+        _high = Math.Max(bass, _high + (_average - _high) * dt * 0.4);
+        var range = _high - _low;
+        if (bass < _low + range * 0.5) _armed = true;
+        var jump = _armed && range > 0.25 && bass > _low + range * 0.75;
+        var beat = bass > 0.12 && (jump || bass > _average * 1.3 + 0.03) && _since > 0.22;
         // The average follows the bass over about half a second.
         _average += (bass - _average) * Math.Min(1, dt * 2);
         if (!beat) return false;
         _since = 0;
+        _armed = false;
         Strength = Math.Clamp(bass, 0.2, 1);
         return true;
     }

@@ -134,7 +134,7 @@ P("Drop music on the window and it plays, with the clock, the track's details an
 Img("player.png", "AVAOmarchyAMP playing the third song of an album, in Omarchy's Tokyo Night theme.", 3.9);
 Bullets([
   "**Local files**: MP3, Ogg Vorbis, WAV, FLAC, M4A/AAC, Opus, WMA and AIFF, all played by the app itself.",
-  "**A visualizer** in sync with what you hear: spectrum bars with falling peaks, an oscilloscope, and nine more, from fire and falling code to a synthwave grid, a heart monitor, fireworks and K.I.T.T.'s scanner.",
+  "**A visualizer** in sync with what you hear: spectrum bars with falling peaks, an oscilloscope, and twenty-one more, from fire and falling code to a starfield, a spectrogram, VU meters and marching aliens.",
   "**An equalizer**: ten bands at Winamp's frequencies, a preamp, fifteen presets and a live response curve.",
   "**Speed and mono**: 0.25× to 2× with the pitch kept, and stereo folded to mono.",
   "**Your choice of output** (Linux and Windows): speakers, headphones, HDMI or a USB device, switched while the music plays.",
@@ -237,11 +237,27 @@ TableOf(["Visualizer", "What it shows"], [
   ["**Fireworks**", "A burst on every beat, its sparks falling and fading."],
   ["**Nightrider**", "K.I.T.T.'s scanner: bars bloom from the centre, red cooling to amber, green and white at the edges, and a glow sweeps from side to side when the music stops. It is after HANCORE\u2019s nightrider plugin for cliamp."],
 ], [1900, 7460]);
+P("Twelve more are at their best in a window of their own (see below), though all of them work in the player too.");
+TableOf(["Visualizer", "What it shows"], [
+  ["**Starfield**", "Flying through stars, faster as the music gets busier, with a jump to warp on a hard beat."],
+  ["**Spectrogram**", "The last few seconds as a heat map: time from left to right, bass at the bottom and treble at the top."],
+  ["**Terrain**", "The spectrum as ridges rolling towards you, near ones hiding those behind."],
+  ["**Tunnel**", "Rings rushing past, each bent into the shape of the sound when it set out."],
+  ["**Meters**", "Two analogue VU meters for the left and right speakers, with a needle's swing and a lamp that lights in the red. With Mono on, they agree."],
+  ["**Kaleidoscope**", "Turning flowers whose petals are the spectrum and the waveform."],
+  ["**Plasma**", "Slow waves of colour through each other, swelling with the bass."],
+  ["**Lava**", "A lava lamp: wax rising, sinking and running together, warmed by the bass."],
+  ["**Skyline**", "A city at night, its windows lit from the ground up by the spectrum, with beacons flashing on the beat."],
+  ["**Particles**", "A swirling cloud that the bass blows outwards."],
+  ["**Rain**", "Rain on water: a drizzle in the quiet, a downpour when it's loud, and a heavy drop on the beat."],
+  ["**Invaders**", "Rows of pixel aliens marching to the beat, and a ship that fires on it."],
+], [1900, 7460]);
 Img("visualizers.png", "The other visualizers, playing the same song.", 6.2);
 P("Every visualizer is drawn from the frames leaving the speakers, a quarter of a second behind the decoder, so they move with the music. They follow the equalizer, speed and mono too: what you see has been through them.");
 H2("Visualizers in their own windows");
 P("Press P, or right-click the visualizer and choose **Pop out in its own window**, for a window you can make as large as you like. **Pop out another** in the same menu opens any of the others, and up to eight can be open at once, each showing its own.");
 Img("popout.png", "Retro in a window of its own.", 5);
+Img("visualizers-large.png", "The newest twelve, popped out.", 6.2);
 Bullets([
   "In such a window, V steps to the next visualizer and a right-click lists them. F, F11 or a double-click fills the screen, and Esc leaves full screen, or closes the window.",
   "The player's other keys work there too: Space, the volume, next and previous.",
@@ -520,7 +536,7 @@ TableOf(["Command", "What it does"], [
   ["`repeat` [off, all, one, cycle]", "Repeat; with nothing, the next setting."],
   ["`eq Rock`, `eq off`, `eq list`", "Choose an equalizer preset, switch it off or on, or list the presets."],
   ["`theme Nord`, `theme next`, `theme list`", "Choose a theme, or list them."],
-  ["`vis NAME`, `vis next`, `vis list`", "The visualizer: `bars`, `scope`, `mirror`, `columns`, `flame`, `matrix`, `retro`, `pulse`, `heartbeat`, `fireworks`, `nightrider` or `off`."],
+  ["`vis NAME`, `vis next`, `vis list`", "The visualizer: `bars`, `scope`, `mirror`, `columns`, `flame`, `matrix`, `retro`, `pulse`, `heartbeat`, `fireworks`, `nightrider`, `starfield`, `spectrogram`, `terrain`, `tunnel`, `meters`, `kaleidoscope`, `plasma`, `lava`, `skyline`, `particles`, `rain`, `invaders` or `off`."],
   ["`vis popout [NAME]`, `vis close`", "Open a visualizer in its own window, or close all of those."],
   ["`quit`", "Close the player and its visualizer windows."],
   ["`queue PATHS…`, `open PATHS…`", "Add files, folders or addresses to the playlist; `open` also plays the first now."],
