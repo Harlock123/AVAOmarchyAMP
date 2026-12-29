@@ -148,7 +148,7 @@ public sealed class DownloadTests : IDisposable
         var index = File.ReadAllText(Path.Combine(Folder, global::OmarchyAmp.Core.Downloader.IndexName));
         Assert.DoesNotContain("secret-token", index);
         Assert.DoesNotContain("salt1", index);
-        Assert.False(Directory.EnumerateFileSystemEntries(Path.Combine(Folder, ".downloading")).Any()); // nothing left behind
+        Assert.True(SpinWait.SpinUntil(() => !Directory.Exists(Path.Combine(Folder, ".downloading")), 5000)); // nothing half-finished left behind
 
         // Asking again doesn't fetch it again; a new downloader (a restart) still knows it.
         Assert.Equal(DownloadState.Done, downloads.Add(new DownloadRequest(Track7, "Night Drive")).State);
@@ -289,5 +289,74 @@ public sealed class DownloadTests : IDisposable
         Assert.Equal("", vm.Tracks[0].DownloadMark);
         vm.SaveSettings();
         Assert.Equal(elsewhere, AppSettings.Load(Path.Combine(_root, "s.json")).DownloadFolder);
+    }
+
+    [Fact]
+    public void A_folder_picked_for_one_download_leaves_the_downloads_folder_alone()
+    {
+        var d = Downloader();
+        var usb = Path.Combine(_root, "USB");
+        var request = new DownloadRequest(Track7, "Night Drive") { Artist = "Harbour Lights", Format = "flac" };
+
+        var there = Finished(d.Add(request, usb));
+        Assert.Equal((DownloadState.Done, usb), (there.State, there.Folder));
+        Assert.Equal(Path.Combine(usb, "Harbour Lights", "Harbour Lights - Night Drive.flac"), there.File);
+        Assert.Equal(Flac, File.ReadAllBytes(there.File!));
+        Assert.Null(d.LocalCopy(Track7));
+        Assert.Equal(there.File, d.LocalCopy(Track7, usb));
+        Assert.False(Directory.Exists(Folder));
+
+        // Saved there already: not fetched twice. The downloads folder still gets its own copy.
+        Assert.Equal(there.File, d.Add(request, usb + Path.DirectorySeparatorChar).File);
+        var here = Finished(d.Add(request, Folder));
+        Assert.Null(here.Folder);
+        Assert.Equal(here.File, d.LocalCopy(Track7));
+
+        // Nothing half-finished is left beside the music (just after the job says it's done).
+        Assert.True(SpinWait.SpinUntil(() => !Directory.Exists(Path.Combine(usb, ".downloading")), 5000));
+        Assert.Single(Directory.GetDirectories(usb));
+    }
+
+    [Fact]
+    public async Task A_stations_songs_download_from_its_own_list_and_are_marked()
+    {
+        const string list = """
+            {"tracks":[
+              {"title":"Night Drive","artist":"Harbour Lights","album":"-","url":"https://radio.local/stream.view?id=1"},
+              {"title":"Neon Rain","artist":"Harbour Lights","album":"Neon Coast","url":"https://radio.local/stream.view?id=2"},
+              {"title":"Afterglow","artist":"Glass Coast","url":"https://radio.local/stream.view?id=3"}]}
+            """;
+        var directory = new RadioDirectory(new HttpClient(new FakeHttp((_, _) =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(list, Encoding.UTF8, "application/json") })));
+        using var vm = new MainViewModel(new NullPlayer("no sound in tests"), new AppSettings { DownloadFolder = Folder },
+            Path.Combine(_root, "s.json"), directory, new HttpClient(Server()), FakeTools().YtDlp);
+        var radio = vm.Radio;
+        await radio.OpenTracksCommand.ExecuteAsync(new StationItem(new RadioStation("Test FM", "https://radio.local/stream", "", "", StationSource.Cliamp, "https://radio.local/tracks")));
+        Assert.Equal(3, radio.Tracks.Count);
+        Assert.Contains("Select the tracks", vm.DownloadListTracks(radio.PickedTracks));
+
+        // Picked in any order, they go in the list's; "-" is no album.
+        radio.SelectedTracks.Add(radio.Tracks[1]);
+        radio.SelectedTracks.Add(radio.Tracks[0]);
+        Assert.Contains("Downloading 2 tracks", vm.DownloadListTracks(radio.PickedTracks));
+        foreach (var job in vm.Downloads.Jobs) Finished(job);
+        Assert.True(File.Exists(Path.Combine(Folder, "Harbour Lights", "Harbour Lights - Night Drive.flac")));
+        Assert.True(File.Exists(Path.Combine(Folder, "Harbour Lights", "Neon Coast", "Harbour Lights - Neon Rain.flac")));
+        vm.ShowDownloadMarks();
+        Assert.Equal(["✓", "✓", ""], radio.Tracks.Select(t => t.DownloadMark));
+
+        // To a folder of its own: marked, and the downloads folder doesn't have it.
+        var usb = Path.Combine(_root, "USB");
+        Assert.Contains(usb, vm.DownloadListTracks([radio.Tracks[2].Track], usb));
+        Finished(vm.Downloads.Jobs[^1]);
+        vm.ShowDownloadMarks();
+        Assert.Equal("✓", radio.Tracks[2].DownloadMark);
+        Assert.Contains(usb, radio.Tracks[2].DownloadTip);
+        Assert.Null(vm.Downloads.LocalCopy(radio.Tracks[2].Track.Url));
+
+        // The marks are still there when the list is filtered.
+        radio.Filter = "neon";
+        Assert.Equal("✓", Assert.Single(radio.Tracks).DownloadMark);
+        Assert.Empty(vm.Tracks); // and none of it touched the playlist
     }
 }

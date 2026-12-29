@@ -27,6 +27,10 @@ public sealed partial class StationTrackItem(StationTrack track, int number) : O
     public string Details => string.Join(" \u00b7 ", new[] { Track.Album, Track.Plays > 0 ? $"{Track.Plays:N0} plays" : null }.OfType<string>());
 
     [ObservableProperty] public partial bool IsCurrent { get; set; }
+
+    /// <summary>"✓" downloaded, "↓42%" on its way, "✗" failed, or nothing.</summary>
+    [ObservableProperty] public partial string DownloadMark { get; set; } = "";
+    [ObservableProperty] public partial string? DownloadTip { get; set; }
 }
 
 /// <summary>
@@ -75,6 +79,14 @@ public sealed partial class RadioViewModel : ObservableObject
     public string TracksHeader => TracksStation is { } s ? $"{s.Name} \u00b7 {_tracks.Count} tracks" : "";
 
     [ObservableProperty] public partial StationTrackItem? SelectedTrack { get; set; }
+    /// <summary>Every selected song (Ctrl-click and Shift-click pick several), in the order they were picked.</summary>
+    public ObservableCollection<StationTrackItem> SelectedTracks { get; } = [];
+    /// <summary>The selected songs, in the list's order.</summary>
+    public IReadOnlyList<StationTrack> PickedTracks =>
+        (SelectedTracks.Count > 0 ? SelectedTracks.OrderBy(t => t.Number) : SelectedTrack is { } one ? [one] : Enumerable.Empty<StationTrackItem>()).Select(t => t.Track).ToList();
+
+    /// <summary>Raised when the song list is filled again, for its download marks.</summary>
+    public event Action? TracksListed;
     [ObservableProperty] public partial bool IsLoadingTracks { get; set; }
     public IReadOnlyList<RadioStation> MyStations => _mine;
 
@@ -126,7 +138,7 @@ public sealed partial class RadioViewModel : ObservableObject
         {
             _tracks = await _directory.GetTracksAsync(item.Station, load.Token);
             if (load != _tracksLoad) return;
-            Message = _tracks.Count == 0 ? $"{item.Name} lists no tracks." : "Double-click a track to play it; the station's next tracks follow.";
+            Message = _tracks.Count == 0 ? $"{item.Name} lists no tracks." : "Double-click a track to play it, or right-click to download it.";
             OnPropertyChanged(nameof(TracksHeader));
             RebuildTracks();
         }
@@ -156,7 +168,7 @@ public sealed partial class RadioViewModel : ObservableObject
     [RelayCommand]
     private void AddSelectedTrackToPlaylist()
     {
-        if (TracksStation is { } station && SelectedTrack is { } item) _addTracks(station, [item.Track]);
+        if (TracksStation is { } station && PickedTracks is { Count: > 0 } picked) _addTracks(station, picked);
     }
 
     [RelayCommand]
@@ -178,6 +190,7 @@ public sealed partial class RadioViewModel : ObservableObject
             Tracks.Add(new StationTrackItem(t, i + 1) { IsCurrent = t.Url == PlayingUrl });
         }
         SelectedTrack = Tracks.FirstOrDefault(t => t.Track.Url == keep);
+        TracksListed?.Invoke();
     }
 
     /// <summary>Fetches cliamp's current list (the built-in copy stands in until then, or if offline).</summary>

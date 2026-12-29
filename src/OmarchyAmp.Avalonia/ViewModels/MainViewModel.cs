@@ -71,6 +71,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Radio = new RadioViewModel(directory ?? new RadioDirectory(HttpSource.Client), settings.MyStations, PlayStation, AddStationToPlaylist,
             PlayStationTrack, AddStationTracksToPlaylist);
         Radio.MyStationsChanged += ScheduleSave;
+        Radio.TracksListed += ShowDownloadMarks;
         Downloads = new Downloader(settings.DownloadFolder ?? Downloader.DefaultFolder, libraryHttp ?? HttpSource.Client, ytDlp ?? YtDlp.Default);
         Downloads.Changed += job => Dispatcher.UIThread.Post(() => OnDownloadChanged(job));
         Library = new LibraryViewModel(libraryHttp ?? HttpSource.Client, settings.MediaServers, settings.LibraryServer, PlayFromList, AddListTracksToPlaylist,
@@ -412,17 +413,28 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Downloads the playlist's tracks at these positions (0-based); says what it did.</summary>
-    public string DownloadTracks(IEnumerable<int> indexes)
+    /// <summary>
+    /// Downloads the playlist's tracks at these positions (0-based), into <paramref name="folder"/> or
+    /// else the downloads folder; says what it did.
+    /// </summary>
+    public string DownloadTracks(IEnumerable<int> indexes, string? folder = null)
     {
         var tracks = indexes.Where(i => i >= 0 && i < _playlist.Tracks.Count).Distinct().Order().Select(i => _playlist.Tracks[i]).ToList();
-        if (tracks.Count == 0) return Status = "Select the tracks to download first.";
-        int queued = 0, local = 0, saved = 0;
-        foreach (var track in tracks)
+        return Download(tracks.Where(t => t.IsStream).Select(Request).ToList(), tracks.Count(t => !t.IsStream), folder);
+    }
+
+    /// <summary>Downloads songs straight from a list (a station's), without the playlist; says what it did.</summary>
+    public string DownloadListTracks(IEnumerable<StationTrack> tracks, string? folder = null) =>
+        Download(tracks.Select(t => Request(t, t.Duration)).ToList(), 0, folder);
+
+    private string Download(IReadOnlyList<DownloadRequest> requests, int local, string? folder)
+    {
+        if (requests.Count + local == 0) return Status = "Select the tracks to download first.";
+        int queued = 0, saved = 0;
+        foreach (var request in requests)
         {
-            if (!track.IsStream) { local++; continue; }
-            if (Downloads.LocalCopy(track.Path) is not null) { saved++; continue; }
-            Downloads.Add(Request(track));
+            if (Downloads.LocalCopy(request.Url, folder) is not null) { saved++; continue; }
+            Downloads.Add(request, folder);
             queued++;
         }
         var parts = new List<string>();
@@ -430,13 +442,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         if (saved > 0) parts.Add(saved == 1 ? "1 is already downloaded" : $"{saved} are already downloaded");
         if (local > 0) parts.Add(local == 1 ? "1 is a file on this computer already" : $"{local} are files on this computer already");
         ShowDownloadMarks();
-        return Status = string.Join("; ", parts) + (queued > 0 ? $" to {Downloads.Folder}." : ".");
+        return Status = string.Join("; ", parts) + (queued > 0 ? $" to {folder ?? Downloads.Folder}." : ".");
     }
 
     /// <summary>What to download for a playlist track: its list entry's details when it has them, else its title.</summary>
     private static DownloadRequest Request(Track track) => track.Source is { } s
-        ? new DownloadRequest(track.Path, s.Title) { Artist = s.Artist, Album = s.Album, Number = s.Number, Format = s.Format, Duration = s.Duration ?? track.Duration }
+        ? Request(s, s.Duration ?? track.Duration)
         : new DownloadRequest(track.Path, track.Title) { Duration = track.Duration };
+
+    private static DownloadRequest Request(StationTrack s, TimeSpan? duration) =>
+        new(s.Url, s.Title) { Artist = s.Artist, Album = s.Album, Number = s.Number, Format = s.Format, Duration = duration };
 
     private void OnDownloadChanged(DownloadJob job)
     {
@@ -447,7 +462,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         switch (job.State)
         {
             case DownloadState.Done:
-                Status = active > 0 ? $"Downloaded {name}; {active} to go." : $"Downloaded {name}. It's in the Library tab under Downloads.";
+                Status = active > 0 ? $"Downloaded {name}; {active} to go."
+                    : job.Folder is { } picked ? $"Downloaded {name} to {picked}."
+                    : $"Downloaded {name}. It's in the Library tab under Downloads.";
                 if (Library.Server?.IsDownloads == true) Library.RefreshCommand.Execute(null);
                 break;
             case DownloadState.Failed:
@@ -456,23 +473,23 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Marks each playlist row: downloading (and how far), saved, or failed.</summary>
+    /// <summary>Marks each playlist row, and each of the station's songs: downloading (and how far), saved, or failed.</summary>
     public void ShowDownloadMarks()
     {
         var jobs = Downloads.Jobs.GroupBy(j => Downloader.Key(j.Request.Url)).ToDictionary(g => g.Key, g => g.Last());
         foreach (var item in Tracks)
         {
-            var track = item.Track;
-            if (!track.IsStream) { item.DownloadMark = ""; item.DownloadTip = null; continue; }
-            if (Downloads.LocalCopy(track.Path) is { } file)
+            (item.DownloadMark, item.DownloadTip) = item.Track.IsStream ? Mark(item.Track.Path) : ("", null);
+        }
+        foreach (var item in Radio.Tracks) (item.DownloadMark, item.DownloadTip) = Mark(item.Track.Url);
+
+        (string Mark, string? Tip) Mark(string url)
+        {
+            if (Downloads.LocalCopy(url) is { } file) return ("✓", $"Downloaded: plays from {file}");
+            if (!jobs.TryGetValue(Downloader.Key(url), out var job)) return ("", null);
+            return job.State switch
             {
-                item.DownloadMark = "✓";
-                item.DownloadTip = $"Downloaded: plays from {file}";
-                continue;
-            }
-            if (!jobs.TryGetValue(Downloader.Key(track.Path), out var job)) { item.DownloadMark = ""; item.DownloadTip = null; continue; }
-            (item.DownloadMark, item.DownloadTip) = job.State switch
-            {
+                DownloadState.Done when job.Folder is not null && File.Exists(job.File) => ("✓", $"Saved to {job.File}"),
                 DownloadState.Waiting => ("↓", "Waiting to download"),
                 DownloadState.Downloading => (job.Progress >= 0 ? $"↓{job.Progress * 100:0}%" : "↓", "Downloading"),
                 DownloadState.Failed => ("✗", $"Couldn't download it: {job.Error}"),

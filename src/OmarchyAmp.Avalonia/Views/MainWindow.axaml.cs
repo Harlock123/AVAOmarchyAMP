@@ -412,11 +412,35 @@ public sealed partial class MainWindow : Window
 
     private void OnDownloadSelected(object? sender, RoutedEventArgs e)
     {
-        if (Vm is not { } vm) return;
-        var selected = PlaylistBox.Selection.SelectedIndexes.ToList();
-        if (selected.Count == 0 && vm.SelectedIndex >= 0) selected.Add(vm.SelectedIndex);
-        vm.DownloadTracks(selected);
+        Vm?.DownloadTracks(SelectedPlaylistRows());
     }
+
+    private List<int> SelectedPlaylistRows()
+    {
+        var selected = PlaylistBox.Selection.SelectedIndexes.ToList();
+        if (selected.Count == 0 && Vm is { SelectedIndex: >= 0 and var index }) selected.Add(index);
+        return selected;
+    }
+
+    private async void OnDownloadSelectedTo(object? sender, RoutedEventArgs e)
+    {
+        // Picked before the folder dialog, so what's selected when it closes doesn't matter.
+        var selected = SelectedPlaylistRows();
+        if (Vm is { } vm && await PickFolder("Download to") is { } folder) vm.DownloadTracks(selected, folder);
+    }
+
+    private void OnDownloadStationTracks(object? sender, RoutedEventArgs e) => Vm?.DownloadListTracks(Vm.Radio.PickedTracks);
+
+    private async void OnDownloadStationTracksTo(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm) return;
+        var picked = vm.Radio.PickedTracks;
+        if (picked.Count == 0) vm.DownloadListTracks(picked); // says to select some
+        else if (await PickFolder("Download to") is { } folder) vm.DownloadListTracks(picked, folder);
+    }
+
+    private void OnDownloadAllStationTracks(object? sender, RoutedEventArgs e) =>
+        Vm?.DownloadListTracks(Vm.Radio.Tracks.Select(t => t.Track).ToList());
 
     private void OnDownloadAll(object? sender, RoutedEventArgs e) => Vm?.DownloadTracks(Enumerable.Range(0, Vm.Tracks.Count));
 
@@ -435,13 +459,18 @@ public sealed partial class MainWindow : Window
 
     private async void ChooseDownloadsFolder()
     {
-        if (Vm is not { } vm) return;
+        if (await PickFolder("Where downloads go") is { } path && Vm is { } vm) vm.DownloadFolder = path;
+    }
+
+    private async Task<string?> PickFolder(string title)
+    {
+        if (Vm is not { } vm) return null;
         var start = Directory.Exists(vm.DownloadFolder) ? await StorageProvider.TryGetFolderFromPathAsync(vm.DownloadFolder) : null;
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Where downloads go", AllowMultiple = false, SuggestedStartLocation = start,
+            Title = title, AllowMultiple = false, SuggestedStartLocation = start,
         });
-        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) vm.DownloadFolder = path;
+        return folders.FirstOrDefault()?.TryGetLocalPath();
     }
 
     private async void OnOpenFolder(object? sender, RoutedEventArgs e)

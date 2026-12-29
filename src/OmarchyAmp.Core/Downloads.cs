@@ -22,9 +22,11 @@ public sealed record DownloadRequest(string Url, string Title)
 public enum DownloadState { Waiting, Downloading, Done, Failed }
 
 /// <summary>One download, as it goes. <see cref="Downloader.Changed"/> is raised (on a worker thread) as it moves on.</summary>
-public sealed class DownloadJob(DownloadRequest request)
+public sealed class DownloadJob(DownloadRequest request, string? folder = null)
 {
     public DownloadRequest Request { get; } = request;
+    /// <summary>The folder picked for this download alone; null for the downloads folder.</summary>
+    public string? Folder { get; } = folder;
     public DownloadState State { get; internal set; }
     /// <summary>0 to 1; negative while the size isn't known.</summary>
     public double Progress { get; internal set; }
@@ -132,20 +134,38 @@ public sealed class Downloader : IDisposable
         }
     }
 
-    /// <summary>Queues a download; a track already saved (or on its way) isn't fetched again.</summary>
-    public DownloadJob Add(DownloadRequest request)
+    /// <summary>The file a source address was saved to in a folder (null: the downloads folder), if it's still there.</summary>
+    public string? LocalCopy(string url, string? folder)
+    {
+        if (OtherFolder(folder) is not { } other) return LocalCopy(url);
+        if (!PlaylistFiles.IsUrl(url)) return null;
+        var key = Key(url);
+        return ReadIndex(other).FirstOrDefault(t => t.Key == key) is { } track
+            && Path.Combine(other, track.File.Replace('/', Path.DirectorySeparatorChar)) is var path && File.Exists(path) ? path : null;
+    }
+
+    /// <summary>The full path of a folder that isn't the downloads folder; null if it is, or none was given.</summary>
+    private string? OtherFolder(string? folder) =>
+        string.IsNullOrWhiteSpace(folder) || Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) is var full && full == Path.TrimEndingDirectorySeparator(Folder) ? null : full;
+
+    /// <summary>
+    /// Queues a download, into <paramref name="folder"/> or else the downloads folder; a track already
+    /// saved there (or on its way) isn't fetched again.
+    /// </summary>
+    public DownloadJob Add(DownloadRequest request, string? folder = null)
     {
         var key = Key(request.Url);
+        folder = OtherFolder(folder);
         DownloadJob job;
         lock (_lock)
         {
-            var running = _jobs.FirstOrDefault(j => j.State is DownloadState.Waiting or DownloadState.Downloading && Key(j.Request.Url) == key);
+            var running = _jobs.FirstOrDefault(j => j.State is DownloadState.Waiting or DownloadState.Downloading && j.Folder == folder && Key(j.Request.Url) == key);
             if (running is not null) return running;
-            job = new DownloadJob(request);
+            job = new DownloadJob(request, folder);
             _jobs.Add(job);
             if (_jobs.Count > 500) _jobs.RemoveAll(j => j.State is DownloadState.Done or DownloadState.Failed && _jobs.IndexOf(j) < _jobs.Count - 500);
         }
-        if (LocalCopy(request.Url) is { } existing)
+        if (LocalCopy(request.Url, folder) is { } existing)
         {
             job.State = DownloadState.Done;
             job.File = existing;
@@ -172,8 +192,9 @@ public sealed class Downloader : IDisposable
             job.State = DownloadState.Downloading;
             job.Progress = -1;
             Changed?.Invoke(job);
-            var folder = Folder;
-            var tempDir = Directory.CreateDirectory(Path.Combine(folder, TempFolder, Guid.NewGuid().ToString("N")[..12])).FullName;
+            var folder = job.Folder ?? Folder;
+            string tempDir;
+            lock (_lock) tempDir = Directory.CreateDirectory(Path.Combine(folder, TempFolder, Guid.NewGuid().ToString("N")[..12])).FullName;
             temp = tempDir;
             var request = job.Request;
             var progress = (double p) => { job.Progress = p; Changed?.Invoke(job); };
@@ -227,7 +248,14 @@ public sealed class Downloader : IDisposable
             _slots.Release();
             if (temp is not null)
             {
-                try { Directory.Delete(temp, recursive: true); }
+                try
+                {
+                    Directory.Delete(temp, recursive: true);
+                    // The last one out leaves nothing behind (locked, so not while another is making its own).
+                    var parent = Path.GetDirectoryName(temp)!;
+                    lock (_lock)
+                        if (!Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
             Changed?.Invoke(job);

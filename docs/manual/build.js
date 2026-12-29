@@ -422,12 +422,15 @@ H2("Downloading");
 Steps([
   "Add the tracks to the playlist: **+ Playlist** or **Add all** in the Library, Web or Radio tab.",
   "Select them in the playlist (Ctrl-click or Shift-click selects several) and press **Download** under the playlist, or right-click and choose **Download**. **Download all** saves the whole playlist.",
+  "In a station's song list (**Tracks ›** in the Radio tab) there's no need for the playlist: select the songs, right-click them and choose **Download**. **Download all listed** saves every song the list shows, so a filter narrows it.",
   "Each row shows how it's going: **↓** waiting, **↓42%** downloading, **✓** saved, **✗** failed (point at it to see why). The status line says when each one is done.",
 ]);
 Img("downloads-playlist.png", "Downloading: two tracks saved (✓), one on its way (↓63%) and one waiting (↓).", 3.9);
 P("Two tracks download at a time; the rest wait their turn. A track that's already saved isn't downloaded again.");
+P("**Download to…**, in both right-click menus, asks for a folder and saves just those tracks there, for a USB stick or another player, say. The app itself plays saved copies only from the downloads folder, so to play these from their files, open that folder in the app (or make it the downloads folder).");
 H2("What is saved");
 Bullets([
+  "A station's song is saved exactly as the station keeps it, with whatever title, artist, album and cover are in the file.",
   "A track on a music server is saved exactly as the server keeps it: a FLAC stays FLAC, an MP3 stays MP3.",
   "A track from YouTube, SoundCloud and the like is saved as yt-dlp's best audio, not converted (usually Opus or AAC), with its title and artist written into the file when `ffmpeg` is installed (the app plays it either way).",
   "Files are named **Artist/Album/01 Artist - Title** (or **Artist/Artist - Title** without an album), so other players and file managers find them too. For a web track with no artist, an \"Artist - Title\" name is split, or the channel is used as the artist.",

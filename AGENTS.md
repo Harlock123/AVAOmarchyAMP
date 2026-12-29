@@ -140,6 +140,8 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `-headers` and `-request_size`, 1 MB when it has it, for the fallback): YouTube slows a single
   open-ended request to playing speed, which ranged requests avoid. A YouTube uploader is a channel, so
   it goes in `StationTrack.Album` (the details line), not `Artist`.
+- **Downloads can go to a folder of their own.** `Downloader.Add(request, folder)` ("Download to…") sets `DownloadJob.Folder`,
+  which is null for the downloads folder; that folder gets its own index, and `LocalCopy(url)` (what plays) never looks in it.
 - **Downloads never store secrets.** `Downloader.Key` drops sign-in and format parameters
   (`u t s p v c f`, `api_key`, `X-Plex-Token`...) from server addresses, so a new token still finds
   the saved file and no token reaches the folder; a yt-dlp page keeps its whole address (YouTube's

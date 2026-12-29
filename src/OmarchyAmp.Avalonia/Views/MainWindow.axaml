@@ -167,6 +167,7 @@
           <ListBox.ContextMenu>
             <ContextMenu>
               <MenuItem Header="Download" Click="OnDownloadSelected" />
+              <MenuItem Header="Download to…" Click="OnDownloadSelectedTo" />
               <MenuItem Header="Download all" Click="OnDownloadAll" />
               <Separator />
               <MenuItem Header="Show downloads in the Library" Click="OnShowDownloads" />
@@ -231,15 +232,29 @@
           </ListBox>
         </Border>
 
-        <!-- A station's songs: double-click one to play it (the rest follow). -->
+        <!-- A station's songs: double-click one to play it (the rest follow), right-click to download. -->
         <Border Grid.Row="1" BorderBrush="{DynamicResource AmpMuted}" BorderThickness="1" CornerRadius="6" ClipToBounds="True"
                 IsVisible="{Binding ShowingTracks}">
           <Panel>
-            <ListBox Classes="playlist" ItemsSource="{Binding Tracks}" SelectedItem="{Binding SelectedTrack}"
+            <ListBox x:Name="StationTrackList" Classes="playlist" ItemsSource="{Binding Tracks}" SelectionMode="Multiple"
+                     SelectedItem="{Binding SelectedTrack}" SelectedItems="{Binding SelectedTracks}"
                      DoubleTapped="OnStationTrackDoubleTapped" KeyDown="OnStationTrackKeyDown">
+              <ListBox.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="Play" Command="{Binding PlaySelectedTrackCommand}" />
+                  <MenuItem Header="Add to playlist" Command="{Binding AddSelectedTrackToPlaylistCommand}" />
+                  <Separator />
+                  <MenuItem Header="Download" Click="OnDownloadStationTracks" />
+                  <MenuItem Header="Download to…" Click="OnDownloadStationTracksTo" />
+                  <MenuItem Header="Download all listed" Click="OnDownloadAllStationTracks" />
+                  <Separator />
+                  <MenuItem Header="Show downloads in the Library" Click="OnShowDownloads" />
+                  <MenuItem Header="Downloads folder…" Click="OnChooseDownloadsFolder" />
+                </ContextMenu>
+              </ListBox.ContextMenu>
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:StationTrackItem">
-                  <Grid ColumnDefinitions="36,*">
+                  <Grid ColumnDefinitions="36,*,Auto">
                     <TextBlock Text="{Binding Number, StringFormat={}{0}.}" FontFamily="{StaticResource MonoFont}" FontSize="12"
                                Foreground="{DynamicResource AmpDim}" Classes.current="{Binding IsCurrent}" />
                     <StackPanel Grid.Column="1">
@@ -247,6 +262,9 @@
                       <TextBlock Text="{Binding Details}" FontSize="10" Foreground="{DynamicResource AmpDim}" TextTrimming="CharacterEllipsis"
                                  IsVisible="{Binding Details, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding DownloadMark}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                               Foreground="{DynamicResource AmpAccent}" Margin="8,0,0,0" VerticalAlignment="Center"
+                               ToolTip.Tip="{Binding DownloadTip}" />
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -274,7 +292,7 @@
 
         <Grid Grid.Row="2" Grid.RowSpan="2" ColumnDefinitions="Auto,Auto,Auto,*" ColumnSpacing="6" IsVisible="{Binding ShowingTracks}" VerticalAlignment="Top">
           <Button Classes="small" Content="Play" Command="{Binding PlaySelectedTrackCommand}" ToolTip.Tip="Play the selected track (Enter)" />
-          <Button Grid.Column="1" Classes="small" Content="+ Playlist" Command="{Binding AddSelectedTrackToPlaylistCommand}" ToolTip.Tip="Add the selected track to the playlist" />
+          <Button Grid.Column="1" Classes="small" Content="+ Playlist" Command="{Binding AddSelectedTrackToPlaylistCommand}" ToolTip.Tip="Add the selected tracks to the playlist" />
           <Button Grid.Column="2" Classes="small" Content="Add all" Command="{Binding AddAllTracksToPlaylistCommand}" ToolTip.Tip="Add every listed track to the playlist" />
           <TextBlock Grid.Column="3" Text="{Binding Message}" FontSize="11" Foreground="{DynamicResource AmpDim}"
                      VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

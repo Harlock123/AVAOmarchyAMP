@@ -84,7 +84,8 @@ per system, with everything inside (no .NET to install):
   when it plays, and the built-in FFmpeg plays it, seeking included (fetched in 256 KB ranges, so
   YouTube doesn't throttle it); live streams play live. Needs `yt-dlp` installed.
 - **Downloads for offline**: select playlist tracks from a server, a station's songs or the Web
-  tab and press **Download** (or right-click). Server files are saved as they are; web tracks as
+  tab and press **Download** (or right-click). In a station's song list, right-click the songs
+  themselves; **Download to…** saves them to a folder you pick there and then. Server files are saved as they are; web tracks as
   yt-dlp's best audio, unconverted and tagged by `ffmpeg` if it's installed; all named `Artist/Album/01 Artist -
   Title`, in `~/Music/AVAOmarchyAMP` or a folder you choose. A downloaded track then always plays
   from its file, and the Library tab's **Downloads** browses them with no network at all.

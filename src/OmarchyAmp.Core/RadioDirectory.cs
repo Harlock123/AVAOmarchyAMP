@@ -83,7 +83,8 @@ public sealed class RadioDirectory(HttpClient http)
                 Clean(t.Artist), Clean(t.Album), t.Url!, t.Plays))
             .ToList();
 
-        static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        // Some songs have "-" for an album they don't have.
+        static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) || s.Trim() == "-" ? null : s.Trim();
     }
 
     internal static IReadOnlyList<RadioStation> ParseCliampStations(string json)
