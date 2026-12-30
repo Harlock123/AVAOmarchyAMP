@@ -105,6 +105,7 @@ public sealed partial class ThemeService(Application app) : IDisposable
         r["AmpAccent"] = Brush(p.Accent);
         r["AmpSelection"] = Brush(p.Selection);
         r["AmpMuted"] = Brush(p.Muted);
+        r["AmpAlarm"] = Brush(p.BarHigh);
         // Fluent's own controls (slider fill, focus rings, menus) pick up the accent too.
         var accent = Color.Parse(p.Accent);
         r["SystemAccentColor"] = accent;

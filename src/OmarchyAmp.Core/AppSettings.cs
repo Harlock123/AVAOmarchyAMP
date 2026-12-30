@@ -21,6 +21,8 @@ public sealed record AppSettings
     public EqualizerSettings Equalizer { get; init; } = EqualizerSettings.Flat;
     /// <summary>Stations the user added or saved from a search.</summary>
     public IReadOnlyList<RadioStation> MyStations { get; init; } = [];
+    /// <summary>The Radio tab makes no secure connections: plain HTTP searches, and only stations that need no SSL.</summary>
+    public bool RadioWithoutSsl { get; init; }
     /// <summary>Signed-in Navidrome, Jellyfin and Plex servers (tokens, never passwords).</summary>
     public IReadOnlyList<MediaServer> MediaServers { get; init; } = [];
     /// <summary>The server the Library tab showed last.</summary>

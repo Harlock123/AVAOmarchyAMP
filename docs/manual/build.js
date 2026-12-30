@@ -314,6 +314,9 @@ Bullets([
   "Type in the box at the top to filter the list by name, genre or description.",
   "Press **Search online** (or Enter in the box) to search **Radio Browser**, a free directory of tens of thousands of stations, by name. The results are added under your list.",
 ]);
+H2("On a network that doesn't allow SSL");
+P("Some work networks block or replace secure (SSL) connections, and the search then fails. **No SSL**, beside **Search online**, makes the Radio tab do without: it searches Radio Browser over plain HTTP and lists only stations whose streams need no SSL. That hides cliamp's stations and the Omarchy anthem, and any of your own that need it, until you turn it off. Your choice is remembered.");
+Note("Without SSL, the network can read what you search for and play. The other tabs aren't affected: a music server or a web page with an https address still uses SSL. If your workplace blocks radio as such, this doesn't change its rules: ask first.");
 H2("Any station or stream");
 P("Paste a stream's address, or an `.m3u` or `.pls` playlist's, into the address box below the list (Ctrl+L goes there) and press **Play**. Give it a name and press **Save** to keep it among your stations; **Remove** deletes one of yours. **+ Playlist** adds the selected station to the playlist instead.");
 H2("While a station plays");
@@ -642,6 +645,9 @@ H3("There's no sound.");
 P("Check the volume slider, and the **Output** button: if it names an output, make sure that is the one you are listening to, or choose Default. If the app couldn't open a sound device it says so in the bottom bar; it still runs, but can't play.");
 H3("A FLAC (or M4A, Opus…) file won't play.");
 P("The app plays these by itself. If one still won't, the file may be damaged, or use a rare codec the built-in FFmpeg leaves out: installing `ffmpeg` (`winget install ffmpeg`, `brew install ffmpeg`, or your package manager) lets the app hand those over to it.");
+H3("A dialog says something went wrong.");
+Img("problem.png", "A search stopped by the network: the reason, what to do, and a way round it.", 3.9);
+P("It gives the reason in plain words and, where there is one, what to do about it. **Details** shows the technical side, and **Copy** copies all of it, to send to whoever looks after the network. When a station search fails over SSL, **Search without SSL** turns on **No SSL** (chapter 9) and searches again.");
 H3("A station won't play.");
 P("Stations come and go. If it says it couldn't connect, try again later or find another with Search online.");
 P("If it says the station *sent no audio* or *went quiet*, the station answered but no sound came: it may be overloaded, between programmes, or not streaming to your country. When the decoder gives up on a station, its own reason is shown in brackets, such as *Server returned 403 Forbidden* (the station turned the app away).");

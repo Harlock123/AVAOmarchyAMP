@@ -168,7 +168,7 @@ public sealed partial class WebViewModel : ObservableObject
             _addTracks(folder.Title, listing.Listing.Tracks);
             Message = Summary(_listing);
         }
-        catch (YtDlpException ex) { Message = ex.Message; }
+        catch (YtDlpException ex) { Report($"Couldn't read {folder.Title}", ex); }
         finally { IsLoading = false; }
     }
 
@@ -213,7 +213,7 @@ public sealed partial class WebViewModel : ObservableObject
             Rebuild();
             Message = Summary(_listing);
         }
-        catch (YtDlpException ex) { if (load == _load) Message = ex.Message; }
+        catch (YtDlpException ex) { if (load == _load) Report("Couldn't read that from the web", ex); }
         catch (OperationCanceledException) { }
         finally
         {
@@ -246,5 +246,15 @@ public sealed partial class WebViewModel : ObservableObject
         Selected = Items.FirstOrDefault(i => i.Name == select) ?? Items.FirstOrDefault();
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(HasList));
+    }
+
+    /// <summary>Raised when something the user asked for failed, for the error dialog.</summary>
+    public event Action<Problem>? ProblemRaised;
+
+    private void Report(string title, Exception ex)
+    {
+        var problem = Problem.From(title, ex);
+        Message = problem.Reason;
+        ProblemRaised?.Invoke(problem);
     }
 }

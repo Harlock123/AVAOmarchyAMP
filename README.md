@@ -70,7 +70,10 @@ per system, with everything inside (no .NET to install):
   tracks follow, as on an album, honouring Shuffle and Repeat. You can also add one track or the
   whole list to your playlist. The station's "now
   playing" title shows next to its name. A dropped stream reconnects by itself, up to three times,
-  and so does one that goes quiet (no sound for 20 seconds).
+  and so does one that goes quiet (no sound for 20 seconds). On a network that doesn't allow secure
+  connections, **No SSL** searches over plain HTTP and lists only stations that need no SSL.
+- **Errors that explain themselves**: when a search, a server or a track fails, a dialog says why in
+  plain words, with the technical details to copy for whoever looks after the network.
 - **Your music server**: the Library tab browses a **Navidrome** (or any Subsonic server: Gonic,
   Airsonic, Ampache), **Jellyfin** (10.9+) or **Plex** server by Artists, Albums and Playlists.
   Sign in once with **+ Server** (user and password, or Plex's X-Plex-Token); only a token is

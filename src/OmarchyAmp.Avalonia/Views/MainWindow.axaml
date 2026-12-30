@@ -195,11 +195,13 @@
       <!-- Radio: filter / search, the station list, and a box for any stream URL. -->
       <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="6" DataContext="{Binding Radio}" x:DataType="vm:RadioViewModel"
             IsVisible="{Binding $parent[Window].((vm:MainViewModel)DataContext).SelectedTab, Converter={x:Static vm:Converters.IsOne}}">
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
           <Button Classes="small" Content="← Stations" Command="{Binding BackToStationsCommand}" IsVisible="{Binding ShowingTracks}"
                   ToolTip.Tip="Back to the station list (Backspace)" />
           <TextBox x:Name="StationFilter" Grid.Column="1" Classes="amp" Text="{Binding Filter}" KeyDown="OnStationFilterKeyDown"
                    PlaceholderText="{Binding ShowingTracks, Converter={x:Static vm:Converters.FilterHint}}" />
+          <ToggleButton Grid.Column="3" Classes="small" Content="No SSL" IsChecked="{Binding WithoutSsl}" IsVisible="{Binding ShowingStations}"
+                        ToolTip.Tip="For networks that don't allow secure connections: search over plain HTTP, and list only stations that need no SSL" />
           <Button Grid.Column="2" Classes="small" Content="Search online" Command="{Binding SearchOnlineCommand}" IsVisible="{Binding ShowingStations}"
                   ToolTip.Tip="Search radio-browser.info (Enter)" />
           <TextBlock Grid.Column="2" Text="{Binding TracksHeader}" IsVisible="{Binding ShowingTracks}" VerticalAlignment="Center"

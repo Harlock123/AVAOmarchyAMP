@@ -9,6 +9,10 @@ public sealed record RadioStation(string Name, string Url, string Genre = "", st
     /// <summary>True when the station publishes the list of songs it plays (cliamp's stations do).</summary>
     public bool HasTracks => TracksUrl is not null;
 
+    /// <summary>True when its stream is an https address.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool NeedsSsl => Url.StartsWith("https:", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>cliamp's station at <c>.../&lt;id&gt;/stream</c> lists its songs at <c>.../&lt;id&gt;/tracks</c>.</summary>
     public static string? CliampTracksUrl(string streamUrl) =>
         streamUrl.StartsWith("https://radio.cliamp.stream/", StringComparison.OrdinalIgnoreCase) && streamUrl.EndsWith("/stream", StringComparison.Ordinal)

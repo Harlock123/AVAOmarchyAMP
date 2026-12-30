@@ -55,7 +55,7 @@ public sealed partial class RadioViewModel : ObservableObject
     private CancellationTokenSource? _tracksLoad;
 
     public RadioViewModel(RadioDirectory directory, IEnumerable<RadioStation> myStations, Action<RadioStation> play, Action<RadioStation> addToPlaylist,
-        Action<RadioStation, IReadOnlyList<StationTrack>, int> playTrack, Action<RadioStation, IEnumerable<StationTrack>> addTracks)
+        Action<RadioStation, IReadOnlyList<StationTrack>, int> playTrack, Action<RadioStation, IEnumerable<StationTrack>> addTracks, bool withoutSsl = false)
     {
         _directory = directory;
         _play = play;
@@ -63,7 +63,38 @@ public sealed partial class RadioViewModel : ObservableObject
         _playTrack = playTrack;
         _addTracks = addTracks;
         _mine = myStations.Select(s => s with { Source = StationSource.Custom }).ToList();
+        WithoutSsl = withoutSsl;
         Rebuild();
+    }
+
+    /// <summary>
+    /// No secure connections, for networks that don't allow them: searches go over plain HTTP, and only
+    /// stations with plain HTTP streams are listed (which leaves out cliamp's, so its list isn't fetched).
+    /// </summary>
+    [ObservableProperty] public partial bool WithoutSsl { get; set; }
+
+    partial void OnWithoutSslChanged(bool value)
+    {
+        if (_mine is null) return; // still constructing
+        Rebuild();
+        Message = value ? "Only stations that need no SSL are listed. Type a name and press Search online to find more." : "";
+        if (!value && !_cliampFetched) _ = RefreshCliampAsync();
+        WithoutSslChanged?.Invoke();
+    }
+
+    private bool _cliampFetched;
+
+    /// <summary>Raised when <see cref="WithoutSsl"/> changes, for saving.</summary>
+    public event Action? WithoutSslChanged;
+
+    /// <summary>Raised when something the user asked for failed, for the error dialog.</summary>
+    public event Action<Problem>? ProblemRaised;
+
+    /// <summary>Turns SSL off and searches again (the error dialog's button).</summary>
+    public void SearchWithoutSsl()
+    {
+        WithoutSsl = true;
+        SearchOnlineCommand.Execute(null);
     }
 
     public ObservableCollection<StationItem> Stations { get; } = [];
@@ -142,7 +173,7 @@ public sealed partial class RadioViewModel : ObservableObject
             OnPropertyChanged(nameof(TracksHeader));
             RebuildTracks();
         }
-        catch (HttpRequestException ex) { if (load == _tracksLoad) Message = $"Couldn't load the tracks: {ex.Message}"; }
+        catch (HttpRequestException ex) { if (load == _tracksLoad) Report($"Couldn't load {item.Name}'s tracks", ex); }
         catch (OperationCanceledException) { }
         finally { if (load == _tracksLoad) IsLoadingTracks = false; }
     }
@@ -196,6 +227,8 @@ public sealed partial class RadioViewModel : ObservableObject
     /// <summary>Fetches cliamp's current list (the built-in copy stands in until then, or if offline).</summary>
     public async Task RefreshCliampAsync()
     {
+        if (WithoutSsl) return;
+        _cliampFetched = true;
         _cliamp = await _directory.GetCliampStationsAsync();
         Rebuild();
     }
@@ -211,13 +244,21 @@ public sealed partial class RadioViewModel : ObservableObject
         Message = $"Searching Radio Browser for “{query}”…";
         try
         {
-            _online = await _directory.SearchAsync(query, ct: search.Token);
-            Message = _online.Count == 0 ? $"No stations found for “{query}”." : $"{_online.Count} stations found online (from radio-browser.info).";
+            _online = await _directory.SearchAsync(query, withoutSsl: WithoutSsl, ct: search.Token);
+            Message = _online.Count == 0 ? $"No stations found for “{query}”{(WithoutSsl ? " that need no SSL" : "")}."
+                : $"{_online.Count} stations found online (from radio-browser.info{(WithoutSsl ? ", without SSL" : "")}).";
             Rebuild();
         }
-        catch (HttpRequestException ex) { Message = $"Search failed: {ex.Message}"; }
+        catch (HttpRequestException ex) { if (_search == search) Report("The station search didn't work", ex, search: true); }
         catch (OperationCanceledException) { }
         finally { if (_search == search) IsSearching = false; }
+    }
+
+    private void Report(string title, Exception ex, bool search = false)
+    {
+        var problem = Problem.From(title, ex);
+        Message = $"{title}: {problem.Reason}";
+        ProblemRaised?.Invoke(problem with { CanSearchWithoutSsl = search && !WithoutSsl && problem.Kind == ProblemKind.Secure });
     }
 
     [RelayCommand]
@@ -305,7 +346,7 @@ public sealed partial class RadioViewModel : ObservableObject
         var seen = new HashSet<string>();
         Stations.Clear();
         foreach (var s in _mine.Concat([RadioStation.OmarchyAnthem]).Concat(_cliamp).Where(Matches).Concat(_online))
-            if (seen.Add(s.Url)) Stations.Add(new StationItem(s) { IsCurrent = s.Url == PlayingUrl });
+            if (!(WithoutSsl && s.NeedsSsl) && seen.Add(s.Url)) Stations.Add(new StationItem(s) { IsCurrent = s.Url == PlayingUrl });
         Selected = Stations.FirstOrDefault(s => s.Station.Url == keep);
     }
 }

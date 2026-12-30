@@ -67,7 +67,7 @@ public partial class ServerDialog : Window
             var server = await MusicLibrary.SignInAsync(_form.Kind, _form.Name, _form.Address, _form.User, _form.Secret, _http, _signIn.Token);
             Close(server);
         }
-        catch (HttpRequestException ex) { _form.Message = ex.Message; }
+        catch (HttpRequestException ex) { _form.Message = Problem.ReasonFor(ex); }
         catch (OperationCanceledException) { }
         finally { _form.Busy = false; }
     }

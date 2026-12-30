@@ -261,7 +261,7 @@ public sealed partial class LibraryViewModel : ObservableObject
             var listing = await _library.BrowseAsync(folder);
             _addTracks($"{folder.Title}", listing.Tracks);
         }
-        catch (HttpRequestException ex) { Message = ex.Message; }
+        catch (HttpRequestException ex) { Report($"Couldn't read {folder.Title}", ex); }
         finally { IsLoading = false; }
     }
 
@@ -299,7 +299,7 @@ public sealed partial class LibraryViewModel : ObservableObject
                 : listing.Folders.Count > 0 ? MusicLibrary.Count(listing.Folders.Count, Noun(folder.Kind))
                 : "Nothing here.";
         }
-        catch (HttpRequestException ex) { if (load == _load) Message = ex.Message; }
+        catch (HttpRequestException ex) { if (load == _load) Report(folder is null ? $"Couldn't open {library.Server.Name}" : $"Couldn't open {folder.Title}", ex); }
         catch (OperationCanceledException) { }
         finally { if (load == _load) IsLoading = false; }
     }
@@ -327,5 +327,15 @@ public sealed partial class LibraryViewModel : ObservableObject
         }
         Selected = Items.FirstOrDefault(i => i.Name == select) ?? Items.FirstOrDefault();
         OnPropertyChanged(nameof(CanGoBack));
+    }
+
+    /// <summary>Raised when something the user asked for failed, for the error dialog.</summary>
+    public event Action<Problem>? ProblemRaised;
+
+    private void Report(string title, Exception ex)
+    {
+        var problem = Problem.From(title, ex);
+        Message = problem.Reason;
+        ProblemRaised?.Invoke(problem);
     }
 }

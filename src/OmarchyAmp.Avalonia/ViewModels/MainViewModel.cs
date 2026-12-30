@@ -69,7 +69,9 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); SaveSettings(); };
         Equalizer.Changed += ScheduleSave;
         Radio = new RadioViewModel(directory ?? new RadioDirectory(HttpSource.Client), settings.MyStations, PlayStation, AddStationToPlaylist,
-            PlayStationTrack, AddStationTracksToPlaylist);
+            PlayStationTrack, AddStationTracksToPlaylist, settings.RadioWithoutSsl);
+        Radio.WithoutSslChanged += ScheduleSave;
+        Radio.ProblemRaised += p => ProblemRaised?.Invoke(p);
         Radio.MyStationsChanged += ScheduleSave;
         Radio.TracksListed += ShowDownloadMarks;
         Downloads = new Downloader(settings.DownloadFolder ?? Downloader.DefaultFolder, libraryHttp ?? HttpSource.Client, ytDlp ?? YtDlp.Default);
@@ -77,8 +79,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Library = new LibraryViewModel(libraryHttp ?? HttpSource.Client, settings.MediaServers, settings.LibraryServer, PlayFromList, AddListTracksToPlaylist,
             Downloads.Folder);
         Library.ServersChanged += ScheduleSave;
+        Library.ProblemRaised += p => ProblemRaised?.Invoke(p);
         Web = new WebViewModel(ytDlp ?? YtDlp.Default, settings.WebSite, PlayFromList, AddListTracksToPlaylist);
         Web.SiteChanged += ScheduleSave;
+        Web.ProblemRaised += p => ProblemRaised?.Invoke(p);
         Radio.WebPageRequested += url => { SelectedTab = 3; _ = Web.OpenAddress(url); };
         _player.TrackEnded += () => Dispatcher.UIThread.Post(OnTrackEnded);
         _player.StreamTitleChanged += _ => Dispatcher.UIThread.Post(() => { ShowNowPlaying(); StreamTitleChanged?.Invoke(); });
@@ -241,6 +245,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         OutputDevice = _savedOutput,
         Equalizer = Equalizer.Settings,
         MyStations = Radio.MyStations,
+        RadioWithoutSsl = Radio.WithoutSsl,
         MediaServers = Library.SavedServers,
         LibraryServer = Library.Server?.Name,
         DownloadFolder = Downloads.Folder == Path.GetFullPath(Downloader.DefaultFolder) ? null : Downloads.Folder,
@@ -729,8 +734,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             _connecting = false;
             Trace.WriteLine($"Could not open {location}: {ex}");
             // yt-dlp's refusals (a private or removed video) won't change by asking again.
-            if (isUrl && ex is not YtDlpException && await TryReconnect(generation, ex.Message)) return;
-            Fail(name, ex.Message);
+            // Nor will a secure connection that was refused from the start.
+            var refused = ex is YtDlpException || (_reconnects == 0 && Problem.From("", ex).Kind == ProblemKind.Secure);
+            if (isUrl && !refused && await TryReconnect(generation, ex.Message)) return;
+            Fail(name, ex);
             return;
         }
 
@@ -746,7 +753,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
         catch (InvalidOperationException ex)
         {
-            Fail(name, ex.Message);
+            Fail(name, ex);
             return;
         }
         Started();
@@ -762,12 +769,16 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         return ext.Length is > 0 and <= 4 ? ext : PlaylistFiles.IsUrl(location) ? "WEB" : "AUDIO";
     }
 
-    private void Fail(string name, string message)
+    /// <summary>Raised when something the user asked for failed, for the error dialog.</summary>
+    public event Action<Problem>? ProblemRaised;
+
+    private void Fail(string name, Exception ex)
     {
-        Status = $"Can't play {name}: {message}";
+        Status = $"Can't play {name}: {ex.Message}";
         TrackInfo = "";
         IsPlaying = false;
         MarkCurrent();
+        ProblemRaised?.Invoke(Problem.From($"Can't play {name}", ex));
     }
 
     /// <summary>After a stream drops: waits a little longer each time, then tries again (up to <see cref="MaxReconnects"/>).</summary>

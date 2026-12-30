@@ -15,6 +15,7 @@
     <SolidColorBrush x:Key="AmpAccent" Color="#7aa2f7" />
     <SolidColorBrush x:Key="AmpSelection" Color="#292e42" />
     <SolidColorBrush x:Key="AmpMuted" Color="#414868" />
+    <SolidColorBrush x:Key="AmpAlarm" Color="#f7768e" />
   </Application.Resources>
   <Application.Styles>
     <FluentTheme />

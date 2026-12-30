@@ -140,6 +140,10 @@ ALSOFT_DRIVERS=null dotnet run --project src/OmarchyAmp.Avalonia -- ...   # run 
   `-headers` and `-request_size`, 1 MB when it has it, for the fallback): YouTube slows a single
   open-ended request to playing speed, which ranged requests avoid. A YouTube uploader is a channel, so
   it goes in `StationTrack.Album` (the details line), not `Artist`.
+- **Errors go through `Problem`** (Core): `Problem.From(title, ex)` finds the cause in the inner exceptions (.NET's SSL message only says
+  "see inner exception"), `ReasonFor` is the one-liner for status lines. View models raise `ProblemRaised`, and `MainWindow.ShowProblem`
+  shows one `ProblemDialog` at a time (its picture is `ProblemArt`; `AmpAlarm` is the theme's red).
+- **No SSL is the user's choice.** `RadioViewModel.WithoutSsl` must never make an https request or turn itself on; never skip certificate checks instead.
 - **Downloads can go to a folder of their own.** `Downloader.Add(request, folder)` ("Download to…") sets `DownloadJob.Folder`,
   which is null for the downloads folder; that folder gets its own index, and `LocalCopy(url)` (what plays) never looks in it.
 - **Downloads never store secrets.** `Downloader.Key` drops sign-in and format parameters

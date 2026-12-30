@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
             vm.PopOutRequested += PopOut;
             vm.CloseVisualizersRequested += CloseVisualizers;
             vm.QuitRequested += Close;
+            vm.ProblemRaised += ShowProblem;
             vm.Library.AddServerRequested += OnAddServer;
             vm.Library.ChooseDownloadsFolderRequested += ChooseDownloadsFolder;
         };
@@ -275,6 +276,19 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>The Library tab's "+ Server": sign in, then show the new server.</summary>
+    private bool _showingProblem;
+
+    /// <summary>One at a time: anything that fails while a dialog is up is still in the status line.</summary>
+    private async void ShowProblem(Problem problem)
+    {
+        if (_showingProblem || !IsVisible) return;
+        _showingProblem = true;
+        bool withoutSsl;
+        try { withoutSsl = await new ProblemDialog(problem).ShowDialog<bool>(this); }
+        finally { _showingProblem = false; }
+        if (withoutSsl) Vm?.Radio.SearchWithoutSsl();
+    }
+
     private async void OnAddServer()
     {
         if (Vm is not { } vm) return;

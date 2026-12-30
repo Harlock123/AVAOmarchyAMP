@@ -132,7 +132,7 @@ public static class MusicLibrary
         }
         catch (HttpRequestException ex)
         {
-            throw new HttpRequestException($"Can't connect: {ex.Message}", ex);
+            throw new HttpRequestException($"Can't connect: {Problem.ReasonFor(ex)}", ex);
         }
         using (response)
         {

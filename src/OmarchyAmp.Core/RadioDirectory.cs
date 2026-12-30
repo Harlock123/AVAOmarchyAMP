@@ -34,19 +34,26 @@ public sealed class RadioDirectory(HttpClient http)
         }
     }
 
-    /// <summary>Searches Radio Browser by name, most popular first. Throws <see cref="HttpRequestException"/> if no server answers.</summary>
-    public async Task<IReadOnlyList<RadioStation>> SearchAsync(string query, int limit = 60, CancellationToken ct = default)
+    /// <summary>
+    /// Searches Radio Browser by name, most popular first; with <paramref name="withoutSsl"/> over plain
+    /// HTTP, for only the stations whose streams are plain HTTP too. Throws <see cref="HttpRequestException"/>
+    /// if no server answers.
+    /// </summary>
+    public async Task<IReadOnlyList<RadioStation>> SearchAsync(string query, int limit = 60, bool withoutSsl = false, CancellationToken ct = default)
     {
         HttpRequestException? last = null;
         foreach (var server in RadioBrowserServers)
         {
-            var url = $"https://{server}/json/stations/search?name={Uri.EscapeDataString(query)}&limit={limit}&hidebroken=true&order=clickcount&reverse=true";
+            var url = $"{(withoutSsl ? "http" : "https")}://{server}/json/stations/search?name={Uri.EscapeDataString(query)}&limit={limit}&hidebroken=true&order=clickcount&reverse=true{(withoutSsl ? "&is_https=false" : "")}";
             try
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
-                return ParseRadioBrowser(await http.GetStringAsync(url, timeout.Token));
+                var found = ParseRadioBrowser(await http.GetStringAsync(url, timeout.Token));
+                return withoutSsl ? found.Where(s => !s.NeedsSsl).ToList() : found;
             }
+            // Not the directory: a sign-in or "blocked" page from the network in between.
+            catch (JsonException ex) { last = new HttpRequestException("Something other than the station directory answered: perhaps a page from this network saying it's blocked, or asking for a sign-in.", ex); }
             catch (HttpRequestException ex) { last = ex; }
             catch (TaskCanceledException) when (!ct.IsCancellationRequested) { last = new HttpRequestException($"{server} timed out."); }
         }

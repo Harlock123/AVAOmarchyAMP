@@ -53,7 +53,7 @@ public static class HttpSource
         }
         catch (HttpRequestException ex)
         {
-            throw new IOException($"Can't connect: {ex.Message}", ex);
+            throw new IOException($"Can't connect: {Problem.ReasonFor(ex)}", ex);
         }
 
         try
@@ -202,7 +202,7 @@ public static class HttpSource
         }
         catch (HttpRequestException ex)
         {
-            throw new IOException($"Can't connect: {ex.Message}", ex);
+            throw new IOException($"Can't connect: {Problem.ReasonFor(ex)}", ex);
         }
         try
         {

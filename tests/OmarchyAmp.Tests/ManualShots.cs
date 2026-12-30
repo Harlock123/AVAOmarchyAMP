@@ -158,6 +158,15 @@ public sealed class ManualShots
             vm.Radio.BackToStationsCommand.Execute(null);
             vm.Radio.PlayingUrl = null;
 
+            // The error dialog, for a search on a network that doesn't allow SSL.
+            var refused = new HttpRequestException(HttpRequestError.SecureConnectionError, "The SSL connection could not be established, see inner exception.",
+                new System.Security.Authentication.AuthenticationException("The remote certificate is invalid because of errors in the certificate chain: UntrustedRoot"));
+            var trouble = new ProblemDialog(Problem.From("The station search didn't work", refused) with { CanSearchWithoutSsl = true });
+            trouble.Show();
+            Run(w, 0.5);
+            Shot(trouble, dir, "problem");
+            trouble.Close();
+
             // The library: an album on a Navidrome server, its third song playing.
             vm.SelectedTab = 2;
             var lib = vm.Library;
